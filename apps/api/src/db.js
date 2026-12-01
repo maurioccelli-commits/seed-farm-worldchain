@@ -1,2 +1,2 @@
 import pg from "pg";
-globalThis.__seedFarmPg = pg;
+export default pg;
