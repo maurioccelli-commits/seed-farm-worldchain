@@ -74,7 +74,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>SEED FARM</strong><small>Tu granja en World Chain</small></div></div>
-      <button className="wallet" onClick={() => setTab("Billetera")}>{MiniKit.isInstalled() ? "World App detectada" : "Billetera (próximamente)"}</button>
+      <button className="wallet" onClick={() => setTab("Billetera")}>{MiniKit.isInstalled() ? "World App · acceso pendiente" : "Web · modo demostración"}</button>
     </header>
     <section className="hero">
       <div className="hero-copy"><span className="eyebrow">TU TIERRA, TU COSECHA</span>
@@ -110,7 +110,7 @@ export default function App() {
             </> : <div className="plant-row"><select aria-label={`Semilla para parcela ${plot.id}`} id={`crop-${plot.id}`}>{crops.map(c => <option key={c.id} value={c.id}>{c.name} · {c.seedCost} SEED</option>)}</select><button className="plot-action" disabled={busyPlot === plot.id} onClick={() => { const el = document.getElementById(`crop-${plot.id}`) as HTMLSelectElement | null; act(plot.id,"plant",el?.value); }}>Plantar</button></div>}
           </article>;
         })}</div>
-        <p className="note">Prototipo de prueba: balances ficticios y datos temporales en memoria. No representan tokens transferibles.</p>
+        <p className="note">Prototipo: cuenta de demostración y balances ficticios. No representan tokens transferibles; la autenticación de jugadores aún no está habilitada.</p>
       </section> : <section className="content placeholder"><span className="eyebrow">MÓDULO EN CONSTRUCCIÓN</span><h2>{tab}</h2><p>Este módulo se habilitará después de completar persistencia, autenticación y reglas económicas auditables.</p><button className="secondary" onClick={() => setTab("Granja")}>Volver a la granja</button></section>}
     <footer>Seed Farm · Prototipo de desarrollo · World Chain</footer>
   </main>;
