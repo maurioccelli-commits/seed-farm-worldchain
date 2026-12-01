@@ -68,7 +68,7 @@ app.post("/api/farm/:ownerId/plots/:plotId/actions", requirePrototypeAccess, asy
 
 function requirePrototypeAccess(_req, res, next) {
   if (process.env.NODE_ENV === "production") {
-    return res.status(503).json({ error: "La autenticación de jugadores aún no está habilitada. Acceso de juego bloqueado hasta integrar y verificar World ID." });
+    return res.status(503).json({ error: "La autenticación de wallet (SIWE) aún no está habilitada. Acceso de juego bloqueado hasta verificar la firma y crear una sesión segura." });
   }
   return next();
 }
