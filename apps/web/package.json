@@ -11,7 +11,8 @@
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@worldcoin/minikit-js": "2.0.3"
+    "@worldcoin/minikit-js": "2.0.3",
+    "viem": "^2.21.19"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
