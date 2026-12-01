@@ -18,7 +18,7 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - Automatic creation of the initial `farms` table at API startup; schema also documented in `apps/api/migrations/001_initial.sql`.
 - Development-only in-memory storage when `DATABASE_URL` is absent.
 - Production startup refuses to run without `DATABASE_URL`.
-- World App detection is only a UI hint; World ID authentication and wallet connection are not yet implemented.
+- World App detection is only a UI hint; wallet authentication (MiniKit `walletAuth` / SIWE) is not yet implemented. World ID verification is a separate, optional identity layer.
 - All crop prices, growth times, starting balances, and rewards are temporary test values, not final economy rules.
 - No real tokens, staking contracts, DEX liquidity, or live trading are enabled.
 
@@ -52,11 +52,12 @@ For a split frontend/API deployment, configure `VITE_API_URL` at frontend build 
 ## Safety and launch gates
 
 1. Build and test on a test network before handling real assets.
-2. Authenticate each player server-side (World ID / MiniKit proof verification) before exposing personal farm data. The current `demo-player` client identity is prototype-only and is not safe for public users.
-3. Keep crop timers, inventory, and game rewards server-authoritative.
-4. Never store private keys or wallet secrets in the client or repository.
-5. Do not promise token price, liquidity, yield, or profit.
-6. Obtain legal, tax, security, and World platform reviews before mainnet launch.
+2. Authenticate each player's wallet server-side with MiniKit `walletAuth` / SIWE (including signature, domain, chain, nonce and expiry checks) before exposing personal farm data. World ID verification is a separate anti-sybil layer and must not be confused with wallet ownership. The current `demo-player` client identity is prototype-only and is not safe for public users.
+3. Consume each authentication nonce once, issue a short-lived secure session, and derive the farm owner from that session; never accept a client-supplied owner ID as proof of identity.
+4. Keep crop timers, inventory, and game rewards server-authoritative.
+5. Never store private keys or wallet secrets in the client or repository.
+6. Do not promise token price, liquidity, yield, or profit.
+7. Obtain legal, tax, security, and World platform reviews before mainnet launch.
 
 ## Repository layout
 
