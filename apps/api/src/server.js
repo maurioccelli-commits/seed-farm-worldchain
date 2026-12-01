@@ -22,7 +22,7 @@ app.get("/api/game/config", (_req, res) => {
     note: "Valores temporales de prueba; no son tasas ni reglas económicas finales." });
 });
 
-app.get("/api/farm/:ownerId", async (req, res) => {
+app.get("/api/farm/:ownerId", requirePrototypeAccess, async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(req.params.ownerId))
     return res.status(400).json({ error: "Invalid ownerId" });
   try {
@@ -33,7 +33,7 @@ app.get("/api/farm/:ownerId", async (req, res) => {
   }
 });
 
-app.post("/api/farm/:ownerId/plots/:plotId/actions", async (req, res) => {
+app.post("/api/farm/:ownerId/plots/:plotId/actions", requirePrototypeAccess, async (req, res) => {
   const { ownerId, plotId } = req.params;
   const { action, cropId } = req.body ?? {};
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(ownerId))
@@ -47,6 +47,13 @@ app.post("/api/farm/:ownerId/plots/:plotId/actions", async (req, res) => {
     return res.status(400).json({ error: message });
   }
 });
+
+function requirePrototypeAccess(_req, res, next) {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(503).json({ error: "La autenticación de jugadores aún no está habilitada. Acceso de juego bloqueado hasta integrar y verificar World ID." });
+  }
+  return next();
+}
 
 const port = Number(process.env.PORT || 3001);
 async function start() {
