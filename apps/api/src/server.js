@@ -6,6 +6,24 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean)
+);
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  if (origin && allowedOrigins.size && !allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  return next();
+});
+
 app.get("/health", async (_req, res) => {
   try {
     await farmRepository.ping();
