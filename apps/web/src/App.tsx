@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MiniKit } from "@worldcoin/minikit-js";
 
 type Crop = { name: string; stage: string; progress: number; ready: boolean };
 const initialCrops: Crop[] = [
@@ -25,7 +26,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>SEED FARM</strong><small>Tu granja en World Chain</small></div></div>
-      <button className="wallet" onClick={() => setTab("Billetera")}>Conectar billetera</button>
+      <button className="wallet" onClick={() => setTab("Billetera")}>{MiniKit.isInstalled() ? "World App detectada" : "Abrir en World App"}</button>
     </header>
 
     <section className="hero">
