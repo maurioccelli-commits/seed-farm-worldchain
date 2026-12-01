@@ -1,15 +1,16 @@
 {
   "name": "@seed-farm/api",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/farm-engine.js && npm test",
+    "check": "node --check src/server.js && node --check src/farm-engine.js && node --check src/farm-repository.js && npm test",
     "test": "node --test src/*.test.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
   }
 }
