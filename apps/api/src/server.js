@@ -1,20 +1,20 @@
 import express from "express";
-import { ACTION_COSTS, CROPS, applyFarmAction, createFarm, snapshotFarm } from "./farm-engine.js";
+import { ACTION_COSTS, CROPS } from "./farm-engine.js";
+import { farmRepository } from "./farm-repository.js";
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
-// Temporary in-memory store for gameplay testing. Replace with PostgreSQL before production.
-const farms = new Map();
-const getFarm = (ownerId) => {
-  if (!farms.has(ownerId)) farms.set(ownerId, createFarm(ownerId));
-  return farms.get(ownerId);
-};
-
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok", service: "seed-farm-api", version: "0.2.0",
-    stage: "gameplay-prototype", persistence: "in-memory", realTokensEnabled: false });
+app.get("/health", async (_req, res) => {
+  try {
+    await farmRepository.ping();
+    res.json({ status: "ok", service: "seed-farm-api", version: "0.3.0",
+      stage: "gameplay-prototype", persistence: farmRepository.mode, realTokensEnabled: false });
+  } catch {
+    res.status(503).json({ status: "degraded", service: "seed-farm-api",
+      persistence: farmRepository.mode, realTokensEnabled: false });
+  }
 });
 
 app.get("/api/game/config", (_req, res) => {
@@ -22,26 +22,38 @@ app.get("/api/game/config", (_req, res) => {
     note: "Valores temporales de prueba; no son tasas ni reglas económicas finales." });
 });
 
-app.get("/api/farm/:ownerId", (req, res) => {
+app.get("/api/farm/:ownerId", async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(req.params.ownerId))
     return res.status(400).json({ error: "Invalid ownerId" });
-  return res.json(snapshotFarm(getFarm(req.params.ownerId)));
+  try {
+    return res.json(await farmRepository.getFarm(req.params.ownerId));
+  } catch (error) {
+    console.error("Farm read failed:", error);
+    return res.status(503).json({ error: "No se pudo cargar la granja" });
+  }
 });
 
-app.post("/api/farm/:ownerId/plots/:plotId/actions", (req, res) => {
+app.post("/api/farm/:ownerId/plots/:plotId/actions", async (req, res) => {
   const { ownerId, plotId } = req.params;
   const { action, cropId } = req.body ?? {};
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(ownerId))
     return res.status(400).json({ error: "Invalid ownerId" });
   try {
-    const farm = getFarm(ownerId);
-    const updated = applyFarmAction(farm, action, plotId, Date.now(), cropId || "tomato");
-    return res.json(updated);
+    return res.json(await farmRepository.applyAction(ownerId, action, plotId, Date.now(), cropId || "tomato"));
   } catch (error) {
-    const status = ["Plot not found", "Unknown crop"].includes(error.message) ? 404 : 400;
-    return res.status(status).json({ error: error.message });
+    const message = error instanceof Error ? error.message : "Unknown error";
+    if (["Plot not found", "Unknown crop"].includes(message)) return res.status(404).json({ error: message });
+    if (["Database unavailable"].includes(message)) return res.status(503).json({ error: "Servicio temporalmente no disponible" });
+    return res.status(400).json({ error: message });
   }
 });
 
 const port = Number(process.env.PORT || 3001);
-app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port}`));
+async function start() {
+  await farmRepository.initialize();
+  app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
+}
+start().catch(error => {
+  console.error("API startup failed:", error);
+  process.exit(1);
+});
