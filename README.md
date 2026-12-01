@@ -41,7 +41,7 @@ The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:30
 
 ## PostgreSQL configuration
 
-Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10).
+Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10). For a separately hosted frontend, set `CORS_ORIGIN` to its exact HTTPS origin (comma-separated if there are multiple). The API rejects origins not on that allowlist. For a same-origin reverse proxy, `CORS_ORIGIN` can remain empty.
 
 Do not commit database credentials. The API automatically creates the initial table on startup. In production, missing `DATABASE_URL` is a fatal configuration error rather than silently falling back to volatile storage.
 
