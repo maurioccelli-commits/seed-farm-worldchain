@@ -1,3 +1,4 @@
+import pg from "./db.js";
 import { createFarm, applyFarmAction, snapshotFarm } from "./farm-engine.js";
 
 class MemoryFarmRepository {
@@ -80,8 +81,6 @@ class PostgresFarmRepository {
 function createRepository() {
   if (process.env.DATABASE_URL) {
     // Some managed PostgreSQL providers require TLS; enable explicitly with PGSSL=true.
-    const pg = globalThis.__seedFarmPg;
-    if (!pg) throw new Error("PostgreSQL driver was not initialized");
     const pool = new pg.Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined,
