@@ -38,7 +38,7 @@ export function generateTotp(secret, step) {
 }
 
 export function verifyTotp(code, secret, now = Date.now(), window = 1) {
-  if (typeof code !== "string" || !/^\\d{6}$/.test(code)) return null;
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
   const currentStep = totpStepAt(now);
   for (let step = currentStep - window; step <= currentStep + window; step += 1) {
     if (step >= 0 && generateTotp(secret, step) === code) return step;
