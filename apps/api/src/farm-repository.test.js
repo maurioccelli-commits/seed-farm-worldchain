@@ -28,3 +28,25 @@ test("repository rejects invalid plot actions without changing balances", async 
   const after = await farmRepository.getFarm(ownerId);
   assert.deepEqual(after.balances, initial.balances);
 });
+
+import { createStakingConfig } from "./staking-engine.js";
+
+test("development repository persists staking principal and claimed rewards", async () => {
+  const ownerId = "repository-staking-player";
+  const config = createStakingConfig({ enabled: true, rewardRateBps: 1000, lockSeconds: 0 });
+  const start = Date.UTC(2026, 0, 1);
+  const staked = await farmRepository.applyStakingAction(ownerId, "stake", 20, start, config);
+  assert.equal(staked.principal, 20);
+  assert.equal(staked.balances.SEED, 80);
+
+  const claim = await farmRepository.applyStakingAction(
+    ownerId, "claim", undefined, start + 365 * 24 * 60 * 60 * 1000, config
+  );
+  assert.equal(claim.balances.GC, 102);
+  assert.equal(claim.principal, 20);
+
+  const reloaded = await farmRepository.getFarm(ownerId);
+  assert.equal(reloaded.balances.SEED, 80);
+  assert.equal(reloaded.balances.GC, 102);
+  assert.equal(reloaded.staking.principal, 20);
+});
