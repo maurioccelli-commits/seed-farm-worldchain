@@ -141,7 +141,7 @@ app.post("/api/auth/verify", requireTrustedOrigin, async (req, res) => {
   try {
     validateSiwePayload(payload, nonce, appOrigin);
 
-    const verification = await verifySiweMessage(payload, nonce, "Sign in to Seed Farm");
+    const verification = await verifySiweMessage(payload, nonce, "Sign in to World Chain Farm");
     if (!verification?.isValid || verification.siweMessageData?.address?.toLowerCase() !== payload.address.toLowerCase()) {
       return res.status(401).json({ error: "La firma de la wallet no pudo verificarse." });
     }
