@@ -20,10 +20,10 @@ class MemoryFarmRepository {
     return updated;
   }
 
-  async sellInventory(ownerId, cropId, quantity) {
+  async sellInventory(ownerId, cropId, quantity, now) {
     if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
     const farm = structuredClone(this.#farms.get(ownerId));
-    const result = sellInventory(farm, cropId, quantity);
+    const result = sellInventory(farm, cropId, quantity, now);
     this.#farms.set(ownerId, farm);
     return result;
   }
@@ -82,7 +82,7 @@ class PostgresFarmRepository {
       await client.query("INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING", [ownerId, JSON.stringify(this.createNewFarm(ownerId))]);
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
       const farm = result.rows[0].state;
-      const sale = sellInventory(farm, cropId, quantity);
+      const sale = sellInventory(farm, cropId, quantity, now);
       await client.query("UPDATE farms SET state = $2::jsonb, updated_at = NOW() WHERE owner_id = $1", [ownerId, JSON.stringify(farm)]);
       await client.query("COMMIT");
       return sale;
