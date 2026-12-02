@@ -1,7 +1,7 @@
 export const CROPS = {
-  tomato: { id: "tomato", name: "Tomate", seedCost: 5, growSeconds: 3600, fruitReward: 8 },
-  strawberry: { id: "strawberry", name: "Frutilla", seedCost: 7, growSeconds: 5400, fruitReward: 12 },
-  wheat: { id: "wheat", name: "Trigo", seedCost: 3, growSeconds: 2400, fruitReward: 5 }
+  tomato: { id: "tomato", name: "Tomate", seedCost: 5, growSeconds: 3600 },
+  strawberry: { id: "strawberry", name: "Frutilla", seedCost: 7, growSeconds: 5400 },
+  wheat: { id: "wheat", name: "Trigo", seedCost: 3, growSeconds: 2400 }
 };
 export const ACTION_COSTS = { water: 2, weed: 3, pesticide: 4 };
 export const DEFAULT_GAME_CONFIG = { crops: Object.values(CROPS).map(crop => ({ ...crop, enabled: true })), actionCosts: { ...ACTION_COSTS } };
