@@ -207,7 +207,13 @@ app.post("/api/admin/verify-second-factor", requireTrustedOrigin, requireAdmin, 
   if (!process.env.ADMIN_TOTP_SECRET) {
     return res.status(503).json({ error: "El segundo factor administrativo todavía no está configurado." });
   }
-  const matchedStep = verifyTotp(code, process.env.ADMIN_TOTP_SECRET, Date.now());
+  let matchedStep;
+  try {
+    matchedStep = verifyTotp(code, process.env.ADMIN_TOTP_SECRET, Date.now());
+  } catch (error) {
+    console.error("Admin TOTP secret configuration is invalid:", error);
+    return res.status(503).json({ error: "El segundo factor está mal configurado." });
+  }
   if (matchedStep === null) {
     return res.status(401).json({ error: "Código de autenticación inválido o vencido." });
   }
