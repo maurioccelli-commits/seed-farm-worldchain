@@ -59,9 +59,11 @@ test("development repository persists inventory and market sales", async () => {
   const harvested = await farmRepository.applyAction(ownerId, "harvest", 1, start + 3_600_000, "tomato");
   assert.equal(harvested.balances.FRUIT, 0);
   assert.equal(harvested.inventory[0].quantity, 1);
+  assert.equal(harvested.transactions.at(-1).type, "harvest");
   const sale = await farmRepository.sellInventory(ownerId, "tomato", 1);
   assert.equal(sale.balances.FRUIT, 8);
   assert.equal(sale.inventory.length, 0);
+  assert.equal(sale.transactions.at(-1).type, "sale");
   const reloaded = await farmRepository.getFarm(ownerId);
   assert.equal(reloaded.balances.FRUIT, 8);
   assert.equal(reloaded.inventory.length, 0);
