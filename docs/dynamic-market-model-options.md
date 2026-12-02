@@ -1,6 +1,6 @@
 # Modelos candidatos para el precio diario de las cosechas
 
-**Estado: documento de análisis. Ningún modelo está aprobado ni implementado.**
+**Estado: actualización de requisitos. La actualización del precio en el momento de cada venta está confirmada; la fórmula matemática sigue pendiente.**
 
 ## Objetivo confirmado
 
@@ -47,9 +47,13 @@ No conviene tratar todo lo cosechado o todo lo que está en inventario como una 
 
 **Desventajas:** puede generar saltos justo al cruzar un umbral y los límites deben calibrarse con datos reales.
 
-## Recomendación inicial para evaluar
+## Regla confirmada por el propietario
 
-La opción B es la que mejor representa un mercado que responde a lo vendido durante el mismo día. Para evitar diferencias por fraccionar una operación, el cálculo debería determinar el precio medio aplicable a la cantidad completa y actualizar el volumen diario atómicamente. Esto es una recomendación de diseño, no una decisión tomada.
+El precio cambia en el momento de cada venta. Puede ser 1 unidad ahora y 3 unidades cinco minutos después. No se espera al día siguiente ni se congela un precio para todo el día.
+
+Por tanto, se descarta la opción A como mecanismo de actualización. La opción B es el enfoque seleccionado: el servidor calcula el precio vigente al procesar cada venta, registra ese precio y actualiza el mercado para las operaciones posteriores.
+
+Sigue pendiente definir la fórmula que hace cambiar el precio. El ejemplo 1 → 3 ilustra que puede variar, pero no establece precios, porcentajes ni rentabilidad. Para que el fraccionamiento no permita manipular el resultado, habrá que definir si se aplica un precio unitario único a toda la cantidad de una operación o una curva de precio por unidades, y probar ambos casos.
 
 ## Fórmula: parámetros que no deben inventarse
 
@@ -76,9 +80,9 @@ No se proponen cifras porque todavía no hay datos de actividad ni economía apr
 
 ## Decisiones necesarias para cerrar el diseño
 
-1. ¿El precio debe reaccionar durante el mismo día (opción B) o fijarse para todo el día siguiente (opción A)?
-2. ¿El mercado se calcula por separado para cada cultivo o se comparte entre todos?
-3. ¿El volumen vendido por jugadores será el único factor o habrá demanda adicional del mercado?
-4. ¿Qué zona horaria definirá el día de mercado?
+1. ¿El mercado se calcula por separado para cada cultivo o se comparte entre todos?
+2. ¿El volumen vendido por jugadores será el único factor o habrá demanda adicional del mercado?
+3. ¿Qué zona horaria definirá el día de mercado?
+
 
 Hasta resolverlas, el endpoint de venta debe seguir bloqueado.
