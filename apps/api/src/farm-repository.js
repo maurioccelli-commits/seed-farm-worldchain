@@ -12,10 +12,10 @@ class MemoryFarmRepository {
     if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
     return snapshotFarm(structuredClone(this.#farms.get(ownerId)));
   }
-  async applyAction(ownerId, action, plotId, now, cropId) {
+  async applyAction(ownerId, action, plotId, now, cropId, gameConfig) {
     if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
     const farm = structuredClone(this.#farms.get(ownerId));
-    const updated = applyFarmAction(farm, action, plotId, now, cropId);
+    const updated = applyFarmAction(farm, action, plotId, now, cropId, gameConfig);
     this.#farms.set(ownerId, farm);
     return updated;
   }
@@ -90,7 +90,7 @@ class PostgresFarmRepository {
     } finally { client.release(); }
   }
 
-  async applyAction(ownerId, action, plotId, now, cropId) {
+  async applyAction(ownerId, action, plotId, now, cropId, gameConfig) {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -100,7 +100,7 @@ class PostgresFarmRepository {
       );
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
       const farm = result.rows[0].state;
-      const updated = applyFarmAction(farm, action, plotId, now, cropId);
+      const updated = applyFarmAction(farm, action, plotId, now, cropId, gameConfig);
       await client.query(
         "UPDATE farms SET state = $2::jsonb, updated_at = NOW() WHERE owner_id = $1",
         [ownerId, JSON.stringify(farm)]
