@@ -10,9 +10,9 @@ export function validateSiwePayload(payload, nonce, appOrigin, now = Date.now())
   }
 
   const parsed = parseSiweMessage(payload.message);
-  const expiry = parsed?.expirationTime ? Date.parse(parsed.expiration_time) : NaN;
-  const issuedAt = parsed?.issuedAt ? Date.parse(parsed.issued_at) : NaN;
-  const notBefore = parsed?.notBefore ? Date.parse(parsed.not_before) : NaN;
+  const expiry = parsed?.expiration_time ? Date.parse(parsed.expiration_time) : NaN;
+  const issuedAt = parsed?.issued_at ? Date.parse(parsed.issued_at) : NaN;
+  const notBefore = parsed?.not_before ? Date.parse(parsed.not_before) : NaN;
   const expectedOrigin = new URL(appOrigin).origin;
   const expectedHost = new URL(expectedOrigin).host;
 
