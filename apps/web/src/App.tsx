@@ -7,11 +7,13 @@ type Plot = {
   watered: boolean; weeded: boolean; pestTreated: boolean;
 };
 type InventoryLot = { cropId: string; cropName: string; quantity: number; saleReward: number; harvestedAt: string };
+type FarmTransaction = { type: "harvest" | "sale"; cropId: string; cropName?: string; quantity: number; unitSaleValue?: number; proceeds?: number; occurredAt: string };
 type Farm = {
   ownerId: string;
   balances: { SEED: number; GC: number; FRUIT: number };
   plots: Plot[];
   inventory: InventoryLot[];
+  transactions: FarmTransaction[];
 };
 type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number; enabled: boolean };
 type GameConfig = { crops: Crop[]; actionCosts: { water: number; weed: number; pesticide: number } };
@@ -344,6 +346,8 @@ export default function App() {
           </article>)}
         </div> : <p className="note">Todavía no tenés cosechas para vender. Cuando una parcela esté lista, cosechala y aparecerá aquí.</p>}
         <p className="note">Moneda 3 disponible: {farm?.balances.FRUIT.toFixed(2) ?? "—"}</p>
+        <h3>Historial de cosechas y ventas</h3>
+        {farm?.transactions?.length ? <ul className="admin-audit">{farm.transactions.slice(-12).reverse().map((entry, index) => <li key={`${entry.occurredAt}-${index}`}><strong>{entry.type === "harvest" ? `Cosecha: ${entry.cropName ?? entry.cropId}` : `Venta: ${entry.cropName ?? entry.cropId}`}</strong><small>{entry.quantity} unidad(es) · {entry.type === "sale" ? `+${entry.proceeds ?? 0} Moneda 3` : `${entry.unitSaleValue ?? 0} Moneda 3 por unidad al vender`} · {new Date(entry.occurredAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay movimientos registrados.</p>}
       </section> :
       tab === "Granja" ? <section className="content">
         <div className="section-heading"><div><span className="eyebrow">PRODUCCIÓN EN TIEMPO REAL</span><h2>Mis parcelas</h2></div><span className="pill">{farm?.plots.length ?? 0} parcelas</span></div>
