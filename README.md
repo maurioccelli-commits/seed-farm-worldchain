@@ -31,6 +31,10 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 
 The API exposes `GET /api/auth/nonce`, `POST /api/auth/verify`, `GET /api/auth/me`, and `POST /api/auth/logout`. It also exposes authenticated `GET /api/staking` and `POST /api/staking/actions` (`stake`, `unstake`, `claim`). The frontend uses `MiniKit.walletAuth()` from the installed MiniKit 2.0.3 SDK and sends the signed SIWE payload to the API. Production requires `APP_ORIGIN`; for split-origin hosting, configure `CORS_ORIGIN` and `COOKIE_SAME_SITE=None`. Never use wildcard origins with credentialed cookies.
 
+## Administrative access foundation
+
+The API includes a fail-closed wallet allowlist: set `ADMIN_WALLET_ADDRESS` to the owner's exact World Chain wallet address to enable read-only access to `GET /api/admin/overview`. If the variable is absent or malformed, no wallet receives administrator access. The endpoint reports the current server-side staking configuration and explicitly states that real tokens are disabled. Administrative mutations are intentionally blocked until an independent second factor is configured and verified; the browser cannot set staking rates, lock periods, or issuance limits. Do not put the production administrator address in the repository.
+
 ## Local development
 
 Requirements: Node.js 20+ and npm 10+.
