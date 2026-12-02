@@ -23,9 +23,12 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - SIWE wallet login is integrated with MiniKit 2.x: nonce issuance, backend signature verification through the official MiniKit SIWE helper, exact app-origin and World Chain (480) checks, expiry/issued-at checks, and an HttpOnly session cookie.
 - Farm ownership is derived from the authenticated wallet session; browser-supplied owner IDs are no longer accepted. Local development retains an explicit demo identity; production requires a valid session.
 - World ID verification remains a separate, optional anti-sybil layer and is not used as a substitute for wallet ownership.
-- All crop prices, growth times, starting balances, and rewards are temporary test values, not final economy rules.
+- All crop prices, growth times, starting balances, and sale proceeds are temporary test values, not final economy rules.
+- Harvesting adds a product lot to the player inventory; it does not mint or credit Currency 3. A separate authenticated market sale consumes inventory and credits Currency 3.
+- Each harvested lot snapshots its crop name and provisional Currency 3 sale value. Later admin price changes apply only to future harvests; existing inventory keeps its original lot value.
+- Inventory sales are processed under a PostgreSQL row lock and transaction to prevent concurrent double-selling.
 - Configurable in-game staking engine: server-time reward accrual, principal deposits/withdrawals, optional lock duration, and reward claims are persisted with PostgreSQL row locking. Staking is disabled by default and has no preset yield.
-- Farm crop definitions and maintenance costs are stored in PostgreSQL and can be changed only through the admin wallet plus session-bound second factor. Every change is audited. New plantings snapshot their crop terms, so later configuration changes do not alter the cost, growth duration, or harvest reward of crops already growing.
+- Farm crop definitions and maintenance costs are stored in PostgreSQL and can be changed only through the admin wallet plus session-bound second factor. Every change is audited. New plantings snapshot their crop terms, so later configuration changes do not alter the cost, growth duration, or sale value of crops already growing. Harvested inventory lots also retain the sale value that applied when harvested.
 - No real tokens, on-chain staking contracts, DEX liquidity, or live trading are enabled.
 
 ## Wallet authentication configuration
