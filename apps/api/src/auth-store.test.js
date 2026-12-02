@@ -43,3 +43,30 @@ test("nonce lifetime must be positive and bounded", async () => {
   await assert.rejects(store.issueNonce(-1), /Invalid nonce lifetime/);
   await assert.rejects(store.issueNonce(11 * 60 * 1000), /Invalid nonce lifetime/);
 });
+
+test("PostgreSQL auth storage persists only hashes of nonce and session tokens", async () => {
+  const { createHash } = await import("node:crypto");
+  const calls = [];
+  const fakePool = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.includes("RETURNING nonce_hash")) return { rowCount: 1, rows: [{ nonce_hash: params[0] }] };
+      return { rowCount: 1, rows: [] };
+    }
+  };
+  const store = createAuthStore({ pool: fakePool });
+  const nonce = await store.issueNonce();
+  const nonceHash = createHash("sha256").update(nonce).digest("hex");
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO auth_nonces") && call.params[0] === nonceHash));
+  assert.ok(calls.every(call => !call.params.includes(nonce)));
+
+  const consumed = await store.consumeNonce(nonce);
+  assert.equal(consumed, true);
+  assert.ok(calls.some(call => call.sql.includes("DELETE FROM auth_nonces") && call.params[0] === nonceHash));
+
+  const wallet = "0x" + "a".repeat(40);
+  const session = await store.createSession(wallet);
+  const sessionHash = createHash("sha256").update(session).digest("hex");
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO auth_sessions") && call.params[0] === sessionHash));
+  assert.ok(calls.every(call => !call.params.includes(session)));
+});
