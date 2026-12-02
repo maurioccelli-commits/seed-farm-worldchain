@@ -24,11 +24,12 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - Farm ownership is derived from the authenticated wallet session; browser-supplied owner IDs are no longer accepted. Local development retains an explicit demo identity; production requires a valid session.
 - World ID verification remains a separate, optional anti-sybil layer and is not used as a substitute for wallet ownership.
 - All crop prices, growth times, starting balances, and rewards are temporary test values, not final economy rules.
-- No real tokens, staking contracts, DEX liquidity, or live trading are enabled.
+- Configurable in-game staking engine: server-time reward accrual, principal deposits/withdrawals, optional lock duration, and reward claims are persisted with PostgreSQL row locking. Staking is disabled by default and has no preset yield.
+- No real tokens, on-chain staking contracts, DEX liquidity, or live trading are enabled.
 
 ## Wallet authentication configuration
 
-The API exposes `GET /api/auth/nonce`, `POST /api/auth/verify`, `GET /api/auth/me`, and `POST /api/auth/logout`. The frontend uses `MiniKit.walletAuth()` from the installed MiniKit 2.0.3 SDK and sends the signed SIWE payload to the API. Production requires `APP_ORIGIN`; for split-origin hosting, configure `CORS_ORIGIN` and `COOKIE_SAME_SITE=None`. Never use wildcard origins with credentialed cookies.
+The API exposes `GET /api/auth/nonce`, `POST /api/auth/verify`, `GET /api/auth/me`, and `POST /api/auth/logout`. It also exposes authenticated `GET /api/staking` and `POST /api/staking/actions` (`stake`, `unstake`, `claim`). The frontend uses `MiniKit.walletAuth()` from the installed MiniKit 2.0.3 SDK and sends the signed SIWE payload to the API. Production requires `APP_ORIGIN`; for split-origin hosting, configure `CORS_ORIGIN` and `COOKIE_SAME_SITE=None`. Never use wildcard origins with credentialed cookies.
 
 ## Local development
 
@@ -50,6 +51,8 @@ The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:30
 ## PostgreSQL configuration
 
 Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10). Set `APP_ORIGIN` to the exact public frontend origin (scheme + host, no path); production startup refuses to run without it. For a separately hosted frontend, set `CORS_ORIGIN` to its exact HTTPS origin (comma-separated if there are multiple) and `COOKIE_SAME_SITE=None` when frontend and API are cross-site. For same-site or same-origin hosting, keep `COOKIE_SAME_SITE=Lax`. Cross-site cookies require HTTPS. The API rejects origins not on its allowlist and enables credentialed CORS only for those origins.
+
+Staking is disabled unless `STAKING_ENABLED=true`. When enabled, configure `STAKING_REWARD_BPS` (annual basis points) and `STAKING_LOCK_SECONDS` (seconds); defaults are zero. These are operator configuration values, not published economic promises. The client cannot choose the rate or unlock period. The current prototype uses whole-number staking amounts; fractional token accounting and on-chain custody remain future work.
 
 Do not commit database credentials. The API automatically creates the farm and authentication primitive tables on startup. In production, missing `DATABASE_URL` is a fatal configuration error rather than silently falling back to volatile storage.
 
