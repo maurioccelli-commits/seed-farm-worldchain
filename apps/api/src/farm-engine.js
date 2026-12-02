@@ -10,6 +10,7 @@ export function createFarm(ownerId) {
   if (!ownerId) throw new Error("ownerId is required");
   return {
     ownerId, balances: { SEED: 100, GC: 100, FRUIT: 0 },
+    staking: { principal: 0, accruedRewards: 0, stakedAt: null, lastAccruedAt: null, unlockAt: null },
     plots: Array.from({ length: PLOT_COUNT }, (_, index) => ({
       id: index + 1, cropId: null, plantedAt: null, watered: false,
       weeded: false, pestTreated: false, status: "empty"
