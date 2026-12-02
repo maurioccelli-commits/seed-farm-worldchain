@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { pool } from "./db.js";
 
 const hashToken = value => createHash("sha256").update(value).digest("hex");
-const makeToken = () => randomBytes(32).toString("base64url");
+const makeToken = () => randomBytes(32).toString("hex");
 const normalizeWalletAddress = value => {
   if (typeof value !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(value)) throw new Error("Invalid wallet address");
   return value.toLowerCase();
