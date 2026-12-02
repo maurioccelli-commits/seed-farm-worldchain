@@ -59,7 +59,7 @@ test("development repository keeps harvested stock and blocks sales until dynami
   const harvested = await farmRepository.applyAction(ownerId, "harvest", 1, start + 3_600_000, "tomato");
   assert.equal(harvested.balances.FRUIT, 0);
   assert.equal(harvested.inventory[0].quantity, 1);
-  assert.throws(() => farmRepository.sellInventory(ownerId, "tomato", 1), /mercado dinámico todavía no está habilitado/);
+  await assert.rejects(farmRepository.sellInventory(ownerId, "tomato", 1), /mercado dinámico todavía no está habilitado/);
   const reloaded = await farmRepository.getFarm(ownerId);
   assert.equal(reloaded.balances.FRUIT, 0);
   assert.equal(reloaded.inventory.length, 1);
