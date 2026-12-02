@@ -104,7 +104,7 @@ export default function App() {
         method: "POST", body: JSON.stringify({ action, cropId })
       });
       setFarm(updated);
-      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha acreditada en FRUIT!" : "Mantenimiento aplicado.");
+      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha acreditada en Moneda 3!" : "Mantenimiento aplicado.");
     } catch (e) { setError(e instanceof Error ? e.message : "Error inesperado"); }
     finally { setBusyPlot(null); }
   }
@@ -123,9 +123,9 @@ export default function App() {
       <div className="hero-art" role="img" aria-label="Paisaje de granja"><div className="sun"/><div className="hill hill-back"/><div className="hill hill-front"/><div className="field-row row-one">🌿　🌱　🌿　🌱　🌿</div><div className="field-row row-two">🌱　🌿　🌱　🌿　🌱</div><div className="barn">🏡</div></div>
     </section>
     <section className="balances">
-      <article className="balance seed"><span>🌰</span><div><small>SEED</small><strong>{farm?.balances.SEED.toFixed(2) ?? "—"}</strong><p>Compra de semillas y staking</p></div></article>
-      <article className="balance gc"><span>💧</span><div><small>GC</small><strong>{farm?.balances.GC.toFixed(2) ?? "—"}</strong><p>Agua y herramientas</p></div></article>
-      <article className="balance fruit"><span>🍓</span><div><small>FRUIT</small><strong>{farm?.balances.FRUIT.toFixed(2) ?? "—"}</strong><p>Frutos cosechados</p></div></article>
+      <article className="balance seed"><span>🌰</span><div><small>Moneda 1</small><strong>{farm?.balances.SEED.toFixed(2) ?? "—"}</strong><p>Compra de semillas y staking</p></div></article>
+      <article className="balance gc"><span>💧</span><div><small>Moneda 2</small><strong>{farm?.balances.GC.toFixed(2) ?? "—"}</strong><p>Agua y herramientas</p></div></article>
+      <article className="balance fruit"><span>🍓</span><div><small>Moneda 3</small><strong>{farm?.balances.FRUIT.toFixed(2) ?? "—"}</strong><p>Frutos cosechados</p></div></article>
     </section>
     <nav className="tabs">{["Granja", "Semillas", "Staking", "Mercado", "Billetera"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</nav>
     {error && <div className="alert error" role="alert">{error}</div>}
@@ -145,7 +145,7 @@ export default function App() {
                 {plot.ready ? <button className="plot-action" disabled={busyPlot === plot.id} onClick={() => act(plot.id,"harvest")}>Cosechar</button> :
                   <><button className="plot-action" disabled={busyPlot === plot.id || plot.watered} onClick={() => act(plot.id,"water")}>💧 Regar</button><button className="plot-action" disabled={busyPlot === plot.id || plot.weeded} onClick={() => act(plot.id,"weed")}>🌿 Desmalezar</button><button className="plot-action" disabled={busyPlot === plot.id || plot.pestTreated} onClick={() => act(plot.id,"pesticide")}>🧴 Plagas</button></>}
               </div>
-            </> : <div className="plant-row"><select aria-label={`Semilla para parcela ${plot.id}`} id={`crop-${plot.id}`}>{crops.map(c => <option key={c.id} value={c.id}>{c.name} · {c.seedCost} SEED</option>)}</select><button className="plot-action" disabled={busyPlot === plot.id} onClick={() => { const el = document.getElementById(`crop-${plot.id}`) as HTMLSelectElement | null; act(plot.id,"plant",el?.value); }}>Plantar</button></div>}
+            </> : <div className="plant-row"><select aria-label={`Semilla para parcela ${plot.id}`} id={`crop-${plot.id}`}>{crops.map(c => <option key={c.id} value={c.id}>{c.name} · {c.seedCost} Moneda 1</option>)}</select><button className="plot-action" disabled={busyPlot === plot.id} onClick={() => { const el = document.getElementById(`crop-${plot.id}`) as HTMLSelectElement | null; act(plot.id,"plant",el?.value); }}>Plantar</button></div>}
           </article>;
         })}</div>
         <p className="note">{auth.demo ? "Modo demostración local: balances ficticios, no son tokens transferibles." : "Cuenta vinculada a tu wallet. Los balances siguen siendo valores de prueba, no tokens transferibles."}</p>
