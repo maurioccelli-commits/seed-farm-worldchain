@@ -23,7 +23,7 @@ export function validateSiwePayload(payload, nonce, appOrigin, now = Date.now())
       parsed.version !== "1" ||
       Number(parsed.chain_id) !== 480 ||
       parsed.nonce !== nonce ||
-      parsed.statement !== "Sign in to Seed Farm" ||
+      parsed.statement !== "Sign in to World Chain Farm" ||
       !Number.isFinite(expiry) || expiry <= now ||
       !Number.isFinite(issuedAt) || issuedAt > now + 60_000 ||
       issuedAt < now - 10 * 60_000 ||
