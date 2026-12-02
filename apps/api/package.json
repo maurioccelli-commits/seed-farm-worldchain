@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "check": "node --input-type=module -e 'import { parseSiweMessage, verifySiweMessage } from \"@worldcoin/minikit-js/siwe\"; if (typeof parseSiweMessage !== \"function\" || typeof verifySiweMessage !== \"function\") process.exit(1)' && node --check src/server.js && node --check src/farm-engine.js && node --check src/farm-repository.js && node --check src/auth-store.js && node --check src/staking-engine.js && node --check src/cookie-utils.js && npm test",
+    "check": "node --input-type=module -e 'import { parseSiweMessage, verifySiweMessage } from \"@worldcoin/minikit-js/siwe\"; if (typeof parseSiweMessage !== \"function\" || typeof verifySiweMessage !== \"function\") process.exit(1)' && node --check src/server.js && node --check src/admin-auth.js && node --check src/farm-engine.js && node --check src/farm-repository.js && node --check src/auth-store.js && node --check src/staking-engine.js && node --check src/cookie-utils.js && npm test",
     "test": "node --test src/*.test.js"
   },
   "dependencies": {
