@@ -10,9 +10,10 @@ import { getStakingConfig, snapshotStaking } from "./staking-engine.js";
 import { isAdminWallet } from "./admin-auth.js";
 import { verifyTotp } from "./admin-totp.js";
 import { adminTotpStore } from "./admin-totp-store.js";
+import { adminConfigStore } from "./admin-config-store.js";
 
 const app = express();
-const stakingConfig = getStakingConfig();
+let stakingConfig = getStakingConfig();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
@@ -243,6 +244,35 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
   });
 });
 
+app.get("/api/admin/economy", requireAdmin, async (_req, res) => {
+  try {
+    return res.json({
+      staking: await adminConfigStore.getStakingConfig(),
+      audit: await adminConfigStore.getRecentAudit(25),
+      realTokensEnabled: false
+    });
+  } catch (error) {
+    console.error("Admin economy read failed:", error);
+    return res.status(503).json({ error: "No se pudo cargar la configuración económica." });
+  }
+});
+
+app.post("/api/admin/economy/staking", requireTrustedOrigin, requireAdminMfa, async (req, res) => {
+  try {
+    const result = await adminConfigStore.updateStakingConfig(req.user.walletAddress, req.body);
+    stakingConfig = result.after;
+    return res.json({
+      updated: true,
+      staking: stakingConfig,
+      auditRecorded: true,
+      realTokensEnabled: false
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid settings";
+    return res.status(400).json({ error: message });
+  }
+});
+
 app.get("/api/staking", requireAuth, async (req, res) => {
   try {
     const farm = await farmRepository.getFarm(req.user.ownerId);
@@ -307,6 +337,7 @@ async function start() {
   await farmRepository.initialize();
   await authStore.initialize();
   await adminTotpStore.initialize();
+  stakingConfig = await adminConfigStore.initialize(stakingConfig);
   app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
 }
 start().catch(error => {
