@@ -33,3 +33,14 @@ test("maintenance charges GC and cannot be repeated for one crop", () => {
   assert.equal(farm.balances.GC, 98);
   assert.throws(() => applyFarmAction(farm, "water", 1), /already applied/);
 });
+
+
+test("starting balances can be explicitly zeroed for production accounts", () => {
+  const farm = createFarm("production-user", { SEED: 0, GC: 0, FRUIT: 0 });
+  assert.deepEqual(farm.balances, { SEED: 0, GC: 0, FRUIT: 0 });
+});
+
+test("rejects invalid configured starting balances", () => {
+  assert.throws(() => createFarm("tester", { SEED: -1, GC: 0, FRUIT: 0 }), /non-negative/);
+  assert.throws(() => createFarm("tester", { SEED: 0, GC: Infinity, FRUIT: 0 }), /non-negative/);
+});
