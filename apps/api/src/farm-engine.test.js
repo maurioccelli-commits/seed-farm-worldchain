@@ -26,6 +26,7 @@ test("crop progress and harvest are calculated from server time", () => {
   assert.equal(farm.inventory.length, 1);
   assert.equal(farm.inventory[0].quantity, 1);
   assert.equal(farm.inventory[0].saleReward, 8);
+  assert.equal(farm.transactions[0].type, "harvest");
   assert.equal(farm.plots[0].cropId, null);
 });
 
@@ -89,6 +90,8 @@ test("selling harvested crops credits Currency 3 and reduces inventory", () => {
   assert.equal(sale.proceeds, 8);
   assert.equal(farm.balances.FRUIT, 8);
   assert.equal(farm.inventory.length, 0);
+  assert.equal(farm.transactions.at(-1).type, "sale");
+  assert.equal(farm.transactions.at(-1).proceeds, 8);
 });
 
 test("inventory sales consume oldest lots first and preserve each lot's sale price", () => {
