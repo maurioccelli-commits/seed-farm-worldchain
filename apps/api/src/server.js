@@ -347,7 +347,7 @@ app.post("/api/farm/inventory/sell", requireTrustedOrigin, requireAuth, async (r
     return res.status(400).json({ error: "Cultivo o cantidad inválidos" });
   }
   try {
-    const sale = await farmRepository.sellInventory(req.user.ownerId, cropId, quantity);
+    const sale = await farmRepository.sellInventory(req.user.ownerId, cropId, quantity, Date.now());
     return res.json(sale);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
