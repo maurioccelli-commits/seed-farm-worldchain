@@ -10,10 +10,10 @@ function validate(value) {
   const crops = value.crops.map(c => {
     if (!c || !IDS.includes(c.id) || typeof c.enabled !== "boolean") throw new Error("Cultivo inválido");
     if (typeof c.name !== "string" || c.name.trim().length < 2 || c.name.trim().length > 32) throw new Error("El nombre debe tener entre 2 y 32 caracteres");
-    for (const key of ["seedCost", "growSeconds", "fruitReward"]) {
+    for (const key of ["seedCost", "growSeconds"]) {
       if (!Number.isSafeInteger(c[key]) || c[key] < (key === "growSeconds" ? 60 : 0) || c[key] > 1000000) throw new Error("Valor de cultivo fuera de límites: " + key);
     }
-    return { id:c.id, name:c.name.trim(), seedCost:c.seedCost, growSeconds:c.growSeconds, fruitReward:c.fruitReward, enabled:c.enabled };
+    return { id:c.id, name:c.name.trim(), seedCost:c.seedCost, growSeconds:c.growSeconds, enabled:c.enabled };
   });
   if (new Set(crops.map(c => c.id)).size !== IDS.length) throw new Error("Cada cultivo debe aparecer una sola vez");
   if (!value.actionCosts || typeof value.actionCosts !== "object" || Array.isArray(value.actionCosts)) throw new Error("Faltan costos de mantenimiento");
