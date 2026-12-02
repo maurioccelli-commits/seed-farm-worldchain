@@ -62,3 +62,15 @@ test("planting snapshots crop terms so later config changes do not alter a growi
   applyFarmAction(farm, "harvest", 1, 1_120_000, "tomato", changedConfig);
   assert.equal(farm.balances.FRUIT, 19);
 });
+
+
+test("maintenance actions use the current server-managed cost table", () => {
+  const farm = createFarm("tester");
+  const config = {
+    crops: [{ id: "tomato", name: "Tomate", seedCost: 5, growSeconds: 3600, fruitReward: 8, enabled: true }],
+    actionCosts: { water: 11, weed: 13, pesticide: 17 }
+  };
+  applyFarmAction(farm, "plant", 1, 1_000_000, "tomato", config);
+  applyFarmAction(farm, "water", 1, 1_000_001, "tomato", config);
+  assert.equal(farm.balances.GC, 89);
+});
