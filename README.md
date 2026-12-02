@@ -17,7 +17,7 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - Node.js API with server-authoritative crop timers and farm actions.
 - PostgreSQL persistence using JSONB farm state and transaction-level row locking.
 - Automatic creation of the `farms`, `auth_nonces`, and `auth_sessions` tables at API startup; SQL schemas are also documented in `apps/api/migrations/`.
-- Development-only in-memory storage when `DATABASE_URL` is absent.
+- Development-only in-memory storage when `DATABASE_URL` is absent. Development farms use clearly isolated demo balances; newly created production farms start with zero balances and receive no automatic currency issuance.
 - Production startup refuses to run without `DATABASE_URL`.
 - Shared PostgreSQL connection pool, one-time alphanumeric nonce storage, and hashed-session storage are implemented and unit-tested.
 - SIWE wallet login is integrated with MiniKit 2.x: nonce issuance, backend signature verification through the official MiniKit SIWE helper, exact app-origin and World Chain (480) checks, expiry/issued-at checks, and an HttpOnly session cookie.
