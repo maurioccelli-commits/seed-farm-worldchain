@@ -15,6 +15,7 @@ export function createFarm(ownerId, startingBalances = { SEED: 100, GC: 100, FRU
   return {
     ownerId, balances: { SEED: startingBalances.SEED, GC: startingBalances.GC, FRUIT: startingBalances.FRUIT },
     staking: { principal: 0, accruedRewards: 0, stakedAt: null, lastAccruedAt: null, unlockAt: null },
+    inventory: [],
     plots: Array.from({ length: PLOT_COUNT }, (_, index) => ({
       id: index + 1, cropId: null, plantedAt: null, watered: false,
       weeded: false, pestTreated: false, status: "empty"
@@ -55,8 +56,13 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
   if (action === "harvest") {
     const state = snapshotFarm(farm, now).plots.find(item => item.id === plot.id);
     if (!state.ready) throw new Error("Crop is not ready");
-    farm.balances.FRUIT += (plot.cropConfig || CROPS[plot.cropId]).fruitReward;
-    Object.assign(plot, { cropId: null, plantedAt: null, watered: false, weeded: false,
+    const harvestedCrop = plot.cropConfig || CROPS[plot.cropId];
+    farm.inventory ||= [];
+    farm.inventory.push({
+      cropId: harvestedCrop.id, cropName: harvestedCrop.name, quantity: 1,
+      saleReward: harvestedCrop.fruitReward, harvestedAt: new Date(now).toISOString()
+    });
+    Object.assign(plot, { cropId: null, cropConfig: null, plantedAt: null, watered: false, weeded: false,
       pestTreated: false, status: "harvested" });
   } else if (["water", "weed", "pesticide"].includes(action)) {
     const flag = action === "water" ? "watered" : action === "weed" ? "weeded" : "pestTreated";
@@ -68,4 +74,33 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
     plot[flag] = true;
   } else throw new Error("Unknown action");
   return snapshotFarm(farm, now);
+}
+
+
+export function sellInventory(farm, cropId, quantity) {
+  if (typeof cropId !== "string" || !cropId) throw new Error("Invalid crop");
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error("Quantity must be a positive integer");
+  farm.inventory ||= [];
+  const available = farm.inventory
+    .filter(lot => lot.cropId === cropId)
+    .reduce((sum, lot) => sum + lot.quantity, 0);
+  if (available < quantity) throw new Error("Insufficient inventory");
+
+  let remaining = quantity;
+  let proceeds = 0;
+  const nextInventory = [];
+  for (const lot of farm.inventory) {
+    if (lot.cropId !== cropId || remaining === 0) {
+      nextInventory.push(lot);
+      continue;
+    }
+    const sold = Math.min(remaining, lot.quantity);
+    proceeds += sold * lot.saleReward;
+    remaining -= sold;
+    if (lot.quantity > sold) nextInventory.push({ ...lot, quantity: lot.quantity - sold });
+  }
+  if (!Number.isSafeInteger(proceeds) || proceeds < 0) throw new Error("Invalid sale proceeds");
+  farm.inventory = nextInventory;
+  farm.balances.FRUIT += proceeds;
+  return { ...farm, inventory: structuredClone(farm.inventory), balances: { ...farm.balances }, soldQuantity: quantity, proceeds };
 }
