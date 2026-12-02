@@ -12,6 +12,7 @@
   "dependencies": {
     "express": "^4.21.2",
     "pg": "^8.13.1",
-    "@worldcoin/minikit-js": "2.0.3"
+    "@worldcoin/minikit-js": "2.0.3",
+    "viem": "^2.21.19"
   }
 }
