@@ -10,9 +10,9 @@ export function validateSiwePayload(payload, nonce, appOrigin, now = Date.now())
   }
 
   const parsed = parseSiweMessage(payload.message);
-  const expiry = parsed?.expirationTime ? Date.parse(parsed.expirationTime) : NaN;
-  const issuedAt = parsed?.issuedAt ? Date.parse(parsed.issuedAt) : NaN;
-  const notBefore = parsed?.notBefore ? Date.parse(parsed.notBefore) : NaN;
+  const expiry = parsed?.expirationTime ? Date.parse(parsed.expiration_time) : NaN;
+  const issuedAt = parsed?.issuedAt ? Date.parse(parsed.issued_at) : NaN;
+  const notBefore = parsed?.notBefore ? Date.parse(parsed.not_before) : NaN;
   const expectedOrigin = new URL(appOrigin).origin;
   const expectedHost = new URL(expectedOrigin).host;
 
@@ -21,13 +21,13 @@ export function validateSiwePayload(payload, nonce, appOrigin, now = Date.now())
       parsed.domain !== expectedHost ||
       parsed.uri !== expectedOrigin ||
       parsed.version !== "1" ||
-      Number(parsed.chainId) !== 480 ||
+      Number(parsed.chain_id) !== 480 ||
       parsed.nonce !== nonce ||
       parsed.statement !== "Sign in to Seed Farm" ||
       !Number.isFinite(expiry) || expiry <= now ||
       !Number.isFinite(issuedAt) || issuedAt > now + 60_000 ||
       issuedAt < now - 10 * 60_000 ||
-      (parsed.notBefore && (!Number.isFinite(notBefore) || notBefore > now))) {
+      (parsed.not_before && (!Number.isFinite(notBefore) || notBefore > now))) {
     throw new Error("SIWE claims do not match the expected origin, chain, nonce or validity window");
   }
 
