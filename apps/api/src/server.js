@@ -1,5 +1,6 @@
 import express from "express";
-import { verifySiweMessage, parseSiweMessage } from "@worldcoin/minikit-js/siwe";
+import { verifySiweMessage } from "@worldcoin/minikit-js/siwe";
+import { validateSiwePayload } from "./siwe-guard.js";
 import { ACTION_COSTS, CROPS } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
@@ -125,18 +126,7 @@ app.post("/api/auth/verify", requireTrustedOrigin, async (req, res) => {
   if (!appOrigin) return res.status(503).json({ error: "APP_ORIGIN debe configurarse antes de habilitar wallet login" });
 
   try {
-    const parsed = parseSiweMessage(payload.message);
-    const expiry = parsed?.expirationTime ? Date.parse(parsed.expirationTime) : NaN;
-    const issuedAt = parsed?.issuedAt ? Date.parse(parsed.issuedAt) : NaN;
-    const expectedHost = new URL(appOrigin).host;
-    if (!parsed || parsed.address?.toLowerCase() !== payload.address.toLowerCase() ||
-        parsed.domain !== expectedHost || parsed.uri !== appOrigin ||
-        Number(parsed.chainId) !== 480 || parsed.nonce !== nonce ||
-        !Number.isFinite(expiry) || expiry <= Date.now() ||
-        !Number.isFinite(issuedAt) || issuedAt > Date.now() + 60_000 ||
-        issuedAt < Date.now() - 10 * 60_000) {
-      return res.status(400).json({ error: "El mensaje SIWE no coincide con el dominio, red, nonce o vigencia esperados." });
-    }
+    validateSiwePayload(payload, nonce, appOrigin);
 
     const verification = await verifySiweMessage(payload, nonce, "Sign in to Seed Farm");
     if (!verification?.isValid || verification.siweMessageData?.address?.toLowerCase() !== payload.address.toLowerCase()) {
