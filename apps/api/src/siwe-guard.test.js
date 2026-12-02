@@ -22,7 +22,6 @@ function payload(overrides = {}) {
 ${values.address}
 
 ${values.statement}
-
 URI: ${values.uri}
 Version: ${values.version}
 Chain ID: ${values.chainId}
