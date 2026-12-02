@@ -25,7 +25,7 @@ test("crop progress and harvest are calculated from server time", () => {
   assert.equal(farm.balances.FRUIT, 0);
   assert.equal(farm.inventory.length, 1);
   assert.equal(farm.inventory[0].quantity, 1);
-  assert.equal(farm.inventory[0].saleReward, 8);
+  assert.equal("saleReward" in farm.inventory[0], false);
   assert.equal(farm.transactions[0].type, "harvest");
   assert.equal(farm.plots[0].cropId, null);
 });
@@ -65,7 +65,7 @@ test("planting snapshots crop terms so later config changes do not alter a growi
   assert.throws(() => applyFarmAction(createFarm("other"), "plant", 1, 1_000_000, "tomato", changedConfig), /Unknown or disabled/);
   applyFarmAction(farm, "harvest", 1, 1_120_000, "tomato", changedConfig);
   assert.equal(farm.balances.FRUIT, 0);
-  assert.equal(farm.inventory[0].saleReward, 19);
+  assert.equal("saleReward" in farm.inventory[0], false);
 });
 
 
@@ -81,37 +81,22 @@ test("maintenance actions use the current server-managed cost table", () => {
 });
 
 
-test("selling harvested crops credits Currency 3 and reduces inventory", () => {
+test("dynamic market sale remains disabled until daily supply and demand rules are approved", () => {
   const farm = createFarm("seller");
   const start = 1_000_000;
   applyFarmAction(farm, "plant", 1, start, "tomato");
   applyFarmAction(farm, "harvest", 1, start + 3_600_000);
-  const sale = sellInventory(farm, "tomato", 1);
-  assert.equal(sale.proceeds, 8);
-  assert.equal(farm.balances.FRUIT, 8);
-  assert.equal(farm.inventory.length, 0);
-  assert.equal(farm.transactions.at(-1).type, "sale");
-  assert.equal(farm.transactions.at(-1).proceeds, 8);
-});
-
-test("inventory sales consume oldest lots first and preserve each lot's sale price", () => {
-  const farm = createFarm("seller");
-  farm.inventory = [
-    { cropId: "tomato", cropName: "Tomate", quantity: 2, saleReward: 8, harvestedAt: "2026-01-01T00:00:00.000Z" },
-    { cropId: "tomato", cropName: "Tomate premium", quantity: 3, saleReward: 12, harvestedAt: "2026-01-02T00:00:00.000Z" }
-  ];
-  const sale = sellInventory(farm, "tomato", 3);
-  assert.equal(sale.proceeds, 28);
-  assert.equal(farm.balances.FRUIT, 28);
-  assert.equal(farm.inventory.length, 1);
-  assert.equal(farm.inventory[0].quantity, 2);
-  assert.equal(farm.inventory[0].saleReward, 12);
+  assert.equal(farm.inventory[0].quantity, 1);
+  assert.equal(farm.balances.FRUIT, 0);
+  assert.throws(() => sellInventory(farm, "tomato", 1), /mercado dinámico todavía no está habilitado/);
+  assert.equal(farm.inventory[0].quantity, 1);
+  assert.equal(farm.balances.FRUIT, 0);
 });
 
 test("inventory sale rejects overselling without changing balances or stock", () => {
   const farm = createFarm("seller");
-  farm.inventory = [{ cropId: "wheat", cropName: "Trigo", quantity: 1, saleReward: 5, harvestedAt: "2026-01-01T00:00:00.000Z" }];
-  assert.throws(() => sellInventory(farm, "wheat", 2), /Insufficient inventory/);
+  farm.inventory = [{ cropId: "wheat", cropName: "Trigo", quantity: 1, harvestedAt: "2026-01-01T00:00:00.000Z" }];
+  assert.throws(() => sellInventory(farm, "wheat", 2), /mercado dinámico todavía no está habilitado/);
   assert.equal(farm.balances.FRUIT, 0);
   assert.equal(farm.inventory[0].quantity, 1);
 });
