@@ -15,6 +15,7 @@ class MemoryAuthStore {
   constructor(now = () => Date.now()) { this.now = now; }
   async initialize() {}
   async issueNonce(ttlMs = 5 * 60 * 1000) {
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > 10 * 60 * 1000) throw new Error("Invalid nonce lifetime");
     const nonce = makeToken();
     this.#nonces.set(hashToken(nonce), this.now() + ttlMs);
     return nonce;
