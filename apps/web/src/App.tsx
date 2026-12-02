@@ -12,12 +12,12 @@ type Farm = {
   plots: Plot[];
 };
 type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number };
+type Auth = { authenticated: boolean; demo?: boolean; walletAddress: string | null };
 const API = import.meta.env.VITE_API_URL ?? "";
-const OWNER_ID = "demo-player";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
-    ...options, headers: { "Content-Type": "application/json", ...(options?.headers ?? {}) }
+    ...options, credentials: "include", headers: { "Content-Type": "application/json", ...(options?.headers ?? {}) }
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "No se pudo completar la operación");
@@ -33,6 +33,8 @@ function duration(seconds = 0) {
 export default function App() {
   const [tab, setTab] = useState("Granja");
   const [farm, setFarm] = useState<Farm | null>(null);
+  const [auth, setAuth] = useState<Auth | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyPlot, setBusyPlot] = useState<number | null>(null);
@@ -41,7 +43,7 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     const [nextFarm, config] = await Promise.all([
-      request<Farm>(`/api/farm/${OWNER_ID}`),
+      request<Farm>("/api/farm"),
       request<{ crops: Crop[] }>("/api/game/config")
     ]);
     setFarm(nextFarm);
@@ -49,8 +51,44 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refresh().catch(e => setError(e.message)).finally(() => setLoading(false));
+    request<Auth>("/api/auth/me").then(async session => {
+      setAuth(session);
+      await refresh();
+    }).catch(() => setAuth(null)).finally(() => setLoading(false));
   }, [refresh]);
+
+  async function signIn() {
+    setAuthBusy(true); setError(""); setNotice("");
+    try {
+      if (!MiniKit.isInstalled()) throw new Error("Abrí esta aplicación dentro de World App para conectar tu wallet.");
+      const { nonce } = await request<{ nonce: string }>("/api/auth/nonce");
+      const result = await MiniKit.walletAuth({
+        nonce,
+        statement: "Sign in to Seed Farm",
+        expirationTime: new Date(Date.now() + 5 * 60 * 1000)
+      });
+      if (result.executedWith === "fallback") throw new Error("La autenticación de World App no está disponible en este entorno.");
+      await request<{ authenticated: boolean; walletAddress: string }>("/api/auth/verify", {
+        method: "POST", body: JSON.stringify({ payload: result.data, nonce })
+      });
+      const session = await request<Auth>("/api/auth/me");
+      setAuth(session);
+      await refresh();
+      setNotice("Wallet conectada. Tu granja está vinculada a tu dirección.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo conectar la wallet");
+    } finally { setAuthBusy(false); }
+  }
+
+  async function signOut() {
+    setAuthBusy(true);
+    try {
+      await request("/api/auth/logout", { method: "POST" });
+      setAuth(null); setFarm(null);
+      setNotice("Sesión cerrada.");
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cerrar la sesión"); }
+    finally { setAuthBusy(false); }
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -62,7 +100,7 @@ export default function App() {
   async function act(plotId: number, action: string, cropId?: string) {
     setBusyPlot(plotId); setError(""); setNotice("");
     try {
-      const updated = await request<Farm>(`/api/farm/${OWNER_ID}/plots/${plotId}/actions`, {
+      const updated = await request<Farm>(`/api/farm/plots/${plotId}/actions`, {
         method: "POST", body: JSON.stringify({ action, cropId })
       });
       setFarm(updated);
@@ -74,7 +112,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>SEED FARM</strong><small>Tu granja en World Chain</small></div></div>
-      <button className="wallet" onClick={() => setTab("Billetera")}>{MiniKit.isInstalled() ? "World App · acceso pendiente" : "Web · modo demostración"}</button>
+      <button className="wallet" disabled={authBusy} onClick={() => auth?.authenticated ? signOut() : signIn()}>{authBusy ? "Conectando…" : auth?.authenticated ? `${auth.walletAddress?.slice(0, 6)}…${auth.walletAddress?.slice(-4)} · Salir` : auth?.demo ? "Web · modo demostración" : "Conectar World App"}</button>
     </header>
     <section className="hero">
       <div className="hero-copy"><span className="eyebrow">TU TIERRA, TU COSECHA</span>
@@ -92,7 +130,7 @@ export default function App() {
     <nav className="tabs">{["Granja", "Semillas", "Staking", "Mercado", "Billetera"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</nav>
     {error && <div className="alert error" role="alert">{error}</div>}
     {notice && <div className="alert success" role="status">{notice}</div>}
-    {loading ? <section className="content"><p>Cargando tu granja…</p></section> :
+    {loading ? <section className="content"><p>Cargando tu granja…</p></section> : !auth ? <section className="content placeholder"><span className="eyebrow">ACCESO SEGURO</span><h2>Conectá tu wallet</h2><p>La granja se vincula a tu dirección de World Chain. No compartimos ni solicitamos claves privadas.</p><button className="primary" disabled={authBusy} onClick={signIn}>Conectar con World App</button></section> :
       tab === "Granja" ? <section className="content">
         <div className="section-heading"><div><span className="eyebrow">PRODUCCIÓN EN TIEMPO REAL</span><h2>Mis parcelas</h2></div><span className="pill">{farm?.plots.length ?? 0} parcelas</span></div>
         <div className="farm-grid">{farm?.plots.map(plot => {
@@ -110,7 +148,7 @@ export default function App() {
             </> : <div className="plant-row"><select aria-label={`Semilla para parcela ${plot.id}`} id={`crop-${plot.id}`}>{crops.map(c => <option key={c.id} value={c.id}>{c.name} · {c.seedCost} SEED</option>)}</select><button className="plot-action" disabled={busyPlot === plot.id} onClick={() => { const el = document.getElementById(`crop-${plot.id}`) as HTMLSelectElement | null; act(plot.id,"plant",el?.value); }}>Plantar</button></div>}
           </article>;
         })}</div>
-        <p className="note">Prototipo: cuenta de demostración y balances ficticios. No representan tokens transferibles; la autenticación de jugadores aún no está habilitada.</p>
+        <p className="note">{auth.demo ? "Modo demostración local: balances ficticios, no son tokens transferibles." : "Cuenta vinculada a tu wallet. Los balances siguen siendo valores de prueba, no tokens transferibles."}</p>
       </section> : <section className="content placeholder"><span className="eyebrow">MÓDULO EN CONSTRUCCIÓN</span><h2>{tab}</h2><p>Este módulo se habilitará después de completar persistencia, autenticación y reglas económicas auditables.</p><button className="secondary" onClick={() => setTab("Granja")}>Volver a la granja</button></section>}
     <footer>Seed Farm · Prototipo de desarrollo · World Chain</footer>
   </main>;
