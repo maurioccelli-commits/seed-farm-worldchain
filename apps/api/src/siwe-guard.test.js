@@ -10,7 +10,7 @@ function payload(overrides = {}) {
     domain: "farm.example",
     uri: "https://farm.example",
     address,
-    statement: "Sign in to Seed Farm",
+    statement: "Sign in to World Chain Farm",
     version: "1",
     chainId: "480",
     nonce,
