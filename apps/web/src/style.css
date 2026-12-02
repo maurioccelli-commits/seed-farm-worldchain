@@ -11,3 +11,8 @@
 .admin-audit{list-style:none;padding:0;margin:12px 0;display:grid;gap:10px}
 .admin-audit li{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #e0e7dc;border-radius:12px;background:#fff}
 .admin-audit small{color:#6d796d}
+
+.admin-crop{border:1px solid #dfe6d9;border-radius:14px;padding:14px;margin:14px 0;background:#fffdf7}
+.admin-fields-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.admin-fields-grid .admin-field{min-width:0}
+@media(max-width:760px){.admin-fields-grid{grid-template-columns:1fr}}
