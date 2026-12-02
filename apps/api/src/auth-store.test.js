@@ -36,3 +36,10 @@ test("sessions reject malformed wallet addresses and unsafe lifetimes", async ()
   await assert.rejects(store.createSession(address, 0), /Invalid session lifetime/);
   await assert.rejects(store.createSession(address, 31 * 24 * 60 * 60 * 1000), /Invalid session lifetime/);
 });
+
+test("nonce lifetime must be positive and bounded", async () => {
+  const store = createAuthStore();
+  await assert.rejects(store.issueNonce(0), /Invalid nonce lifetime/);
+  await assert.rejects(store.issueNonce(-1), /Invalid nonce lifetime/);
+  await assert.rejects(store.issueNonce(11 * 60 * 1000), /Invalid nonce lifetime/);
+});
