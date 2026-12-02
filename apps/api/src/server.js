@@ -1,6 +1,7 @@
 import express from "express";
 import { ACTION_COSTS, CROPS } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
+import { authStore } from "./auth-store.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -76,6 +77,7 @@ function requirePrototypeAccess(_req, res, next) {
 const port = Number(process.env.PORT || 3001);
 async function start() {
   await farmRepository.initialize();
+  await authStore.initialize();
   app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
 }
 start().catch(error => {
