@@ -7,6 +7,7 @@ import { authStore } from "./auth-store.js";
 import { resolveAppOrigin } from "./origin-config.js";
 import { readCookie } from "./cookie-utils.js";
 import { getStakingConfig, snapshotStaking } from "./staking-engine.js";
+import { isAdminWallet } from "./admin-auth.js";
 
 const app = express();
 const stakingConfig = getStakingConfig();
@@ -98,6 +99,15 @@ async function requireAuth(req, res, next) {
   }
 }
 
+async function requireAdmin(req, res, next) {
+  return requireAuth(req, res, () => {
+    if (!isAdminWallet(req.user.walletAddress)) {
+      return res.status(403).json({ error: "Acceso reservado a la wallet administradora." });
+    }
+    return next();
+  });
+}
+
 app.get("/health", async (_req, res) => {
   try {
     await farmRepository.ping();
@@ -172,6 +182,25 @@ app.post("/api/auth/logout", requireTrustedOrigin, async (req, res) => {
     console.error("Logout failed:", error);
     return res.status(503).json({ error: "No se pudo cerrar la sesión" });
   }
+});
+
+app.get("/api/admin/overview", requireAdmin, (_req, res) => {
+  return res.json({
+    authorized: true,
+    staking: {
+      enabled: stakingConfig.enabled,
+      rewardRateBps: stakingConfig.rewardRateBps,
+      lockSeconds: stakingConfig.lockSeconds
+    },
+    currencies: ["Moneda 1", "Moneda 2", "Moneda 3"],
+    realTokensEnabled: false,
+    adminActionsEnabled: false,
+    security: {
+      secondFactorRequiredForChanges: true,
+      secondFactorConfigured: false,
+      note: "Los cambios administrativos permanecerán bloqueados hasta configurar y verificar un segundo factor independiente."
+    }
+  });
 });
 
 app.get("/api/staking", requireAuth, async (req, res) => {
