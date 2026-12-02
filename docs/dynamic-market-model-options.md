@@ -1,0 +1,84 @@
+# Modelos candidatos para el precio diario de las cosechas
+
+**Estado: documento de análisis. Ningún modelo está aprobado ni implementado.**
+
+## Objetivo confirmado
+
+El valor que recibe el jugador por vender una cosecha debe ser variable y depender de cuánto se haya vendido durante el día. La regla debe reflejar oferta y demanda, ser comprensible, auditable y resistente a abusos.
+
+La venta permanece deshabilitada y Moneda 3 no se acredita hasta aprobar una regla completa.
+
+## Primero: qué significa «lo vendido en el día»
+
+Hay que distinguir:
+- **Oferta al mercado:** unidades que los jugadores ponen a la venta.
+- **Demanda/ventas efectivas:** unidades que el mercado realmente compra.
+- **Inventario disponible:** cosechas que los jugadores guardan y todavía no vendieron.
+
+No conviene tratar todo lo cosechado o todo lo que está en inventario como una venta. Para medir la regla solicitada, el dato mínimo es el volumen de unidades efectivamente vendidas durante el período.
+
+## Opción A — Precio del día siguiente según ventas del día anterior
+
+- Todas las ventas del día usan un mismo precio.
+- Al cierre se calcula el volumen vendido por cultivo.
+- Ese volumen determina el precio del día siguiente.
+
+**Ventajas:** fácil de entender, estable, auditable y sencillo de mostrar antes de vender.
+
+**Desventajas:** la respuesta del precio tiene un día de retraso; no refleja cambios dentro del mismo día.
+
+## Opción B — Precio variable en tiempo real según volumen acumulado
+
+- Cada venta consulta el volumen ya vendido durante ese día.
+- El precio aplicable a la nueva operación se ajusta según ese volumen.
+- La venta se registra y el volumen diario se incrementa en la misma transacción.
+
+**Ventajas:** reacciona durante el día y cada operación usa un precio conocido al confirmarse.
+
+**Desventajas:** el precio puede cambiar entre dos ventas cercanas; requiere explicar el cálculo y evitar que dividir una venta en muchas operaciones cambie injustamente el resultado.
+
+## Opción C — Precio por tramos de volumen diario
+
+- El mercado define bandas de volumen.
+- Al superar cada banda, cambia el precio para las ventas posteriores.
+- Las bandas y sus valores se publican antes de operar.
+
+**Ventajas:** muy transparente y fácil de auditar; limita cambios pequeños y constantes.
+
+**Desventajas:** puede generar saltos justo al cruzar un umbral y los límites deben calibrarse con datos reales.
+
+## Recomendación inicial para evaluar
+
+La opción B es la que mejor representa un mercado que responde a lo vendido durante el mismo día. Para evitar diferencias por fraccionar una operación, el cálculo debería determinar el precio medio aplicable a la cantidad completa y actualizar el volumen diario atómicamente. Esto es una recomendación de diseño, no una decisión tomada.
+
+## Fórmula: parámetros que no deben inventarse
+
+Una fórmula de ejemplo podría partir de un precio de referencia y ajustarlo según el volumen acumulado respecto de un volumen de referencia. Antes de implementarla deben acordarse:
+
+- Precio de referencia por cultivo.
+- Volumen de referencia por cultivo.
+- Sensibilidad del precio al volumen.
+- Precio mínimo y máximo.
+- Si existe un componente de demanda externa o si el único indicador será el volumen vendido por jugadores.
+- Frecuencia de actualización y zona horaria de cierre.
+
+No se proponen cifras porque todavía no hay datos de actividad ni economía aprobada. Cualquier ejemplo numérico futuro será identificado como simulación, no como precio prometido.
+
+## Reglas de integridad necesarias
+
+- El servidor calcula el precio; nunca se acepta un precio enviado por el cliente.
+- Se descuenta inventario, se actualiza el volumen diario, se acredita Moneda 3 y se registra la operación en una única transacción.
+- Los reintentos no pueden duplicar una venta.
+- Se conserva el precio aplicado y el volumen de mercado usado para cada operación.
+- Se registra el día de mercado con una zona horaria explícita.
+- Las ventas propias entre cuentas relacionadas o patrones coordinados deben poder auditarse.
+- Un cambio administrativo de parámetros debe quedar registrado y no modificar ventas pasadas.
+
+## Decisiones necesarias para cerrar el diseño
+
+1. ¿El precio debe reaccionar durante el mismo día (opción B) o fijarse para todo el día siguiente (opción A)?
+2. ¿El mercado se calcula por separado para cada cultivo o se comparte entre todos?
+3. ¿El volumen vendido por jugadores será el único factor o habrá demanda adicional del mercado?
+4. ¿Qué zona horaria definirá el día de mercado?
+
+Hasta resolverlas, el endpoint de venta debe seguir bloqueado.
