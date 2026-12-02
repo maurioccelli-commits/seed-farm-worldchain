@@ -6,10 +6,12 @@ type Plot = {
   progress?: number; ready?: boolean; remainingSeconds?: number;
   watered: boolean; weeded: boolean; pestTreated: boolean;
 };
+type InventoryLot = { cropId: string; cropName: string; quantity: number; saleReward: number; harvestedAt: string };
 type Farm = {
   ownerId: string;
   balances: { SEED: number; GC: number; FRUIT: number };
   plots: Plot[];
+  inventory: InventoryLot[];
 };
 type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number; enabled: boolean };
 type GameConfig = { crops: Crop[]; actionCosts: { water: number; weed: number; pesticide: number } };
@@ -151,9 +153,21 @@ export default function App() {
         method: "POST", body: JSON.stringify({ action, cropId })
       });
       setFarm(updated);
-      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha acreditada en Moneda 3!" : "Mantenimiento aplicado.");
+      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha guardada en tu inventario! Vendela en Mercado para recibir Moneda 3." : "Mantenimiento aplicado.");
     } catch (e) { setError(e instanceof Error ? e.message : "Error inesperado"); }
     finally { setBusyPlot(null); }
+  }
+
+  async function sellCrop(cropId: string, quantity: number) {
+    setError(""); setNotice(""); setStakingBusy(true);
+    try {
+      const updated = await request<Farm & { proceeds: number; soldQuantity: number }>("/api/farm/inventory/sell", {
+        method: "POST", body: JSON.stringify({ cropId, quantity })
+      });
+      setFarm(updated);
+      setNotice(`Vendiste ${updated.soldQuantity} unidad(es) de ${cropId} y recibiste ${updated.proceeds} de Moneda 3.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo vender la cosecha"); }
+    finally { setStakingBusy(false); }
   }
 
   async function stakingAction(action: "stake" | "unstake" | "claim") {
@@ -233,6 +247,14 @@ export default function App() {
       setError(e instanceof Error ? e.message : "No se pudo guardar la configuración");
     } finally { setAdminBusy(false); }
   }
+  const inventoryByCrop = (farm?.inventory ?? []).reduce((groups, lot) => {
+    const current = groups[lot.cropId] ?? { cropName: lot.cropName, quantity: 0, saleValue: 0 };
+    current.quantity += lot.quantity;
+    current.saleValue += lot.quantity * lot.saleReward;
+    groups[lot.cropId] = current;
+    return groups;
+  }, {} as Record<string, { cropName: string; quantity: number; saleValue: number }>);
+
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>GRANJA</strong><small>Tu granja en World Chain</small></div></div>
@@ -249,7 +271,7 @@ export default function App() {
     <section className="balances">
       <article className="balance seed"><span>🌰</span><div><small>Moneda 1</small><strong>{farm?.balances.SEED.toFixed(2) ?? "—"}</strong><p>Compra de semillas y staking</p></div></article>
       <article className="balance gc"><span>💧</span><div><small>Moneda 2</small><strong>{farm?.balances.GC.toFixed(2) ?? "—"}</strong><p>Agua y herramientas</p></div></article>
-      <article className="balance fruit"><span>🍓</span><div><small>Moneda 3</small><strong>{farm?.balances.FRUIT.toFixed(2) ?? "—"}</strong><p>Frutos cosechados</p></div></article>
+      <article className="balance fruit"><span>🍓</span><div><small>Moneda 3</small><strong>{farm?.balances.FRUIT.toFixed(2) ?? "—"}</strong><p>Ventas de cosechas</p></div></article>
     </section>
     <nav className="tabs">{["Granja", "Semillas", "Staking", "Mercado", "Billetera", ...(isAdmin ? ["Administración"] : [])].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</nav>
     {error && <div className="alert error" role="alert">{error}</div>}
@@ -282,7 +304,7 @@ export default function App() {
               <div className="admin-fields-grid">
                 <label className="admin-field">Costo de semilla<input type="number" min="0" max="1000000" step="1" value={crop.seedCost} onChange={event => updateCrop(index, { seedCost: Number(event.target.value) })} /></label>
                 <label className="admin-field">Crecimiento (segundos)<input type="number" min="60" max="1000000" step="1" value={crop.growSeconds} onChange={event => updateCrop(index, { growSeconds: Number(event.target.value) })} /></label>
-                <label className="admin-field">Recompensa de cosecha<input type="number" min="0" max="1000000" step="1" value={crop.fruitReward} onChange={event => updateCrop(index, { fruitReward: Number(event.target.value) })} /></label>
+                <label className="admin-field">Moneda 3 por unidad vendida<input type="number" min="0" max="1000000" step="1" value={crop.fruitReward} onChange={event => updateCrop(index, { fruitReward: Number(event.target.value) })} /></label>
               </div>
             </div>)}
             <h3>Costos de mantenimiento · Moneda 2</h3>
@@ -310,6 +332,18 @@ export default function App() {
               <button className="secondary" disabled={stakingBusy || !staking.canUnstake} onClick={() => stakingAction("unstake")}>{staking.canUnstake ? "Retirar capital" : "Capital bloqueado"}</button>}
             <button className="plot-action" disabled={stakingBusy || staking.accruedRewards <= 0} onClick={() => stakingAction("claim")}>Cobrar recompensas</button>
           </>}
+      </section> :
+      tab === "Mercado" ? <section className="content placeholder">
+        <span className="eyebrow">VENTA DE PRODUCCIÓN</span>
+        <h2>Mercado de cosechas</h2>
+        <p>Las cosechas se guardan primero en tu inventario. Al venderlas recibís Moneda 3. El valor por unidad es provisional y queda fijado al momento de cosechar.</p>
+        {Object.keys(inventoryByCrop).length ? <div className="inventory-list">
+          {Object.entries(inventoryByCrop).map(([cropId, item]) => <article className="plot" key={cropId}>
+            <div className="plot-info"><div><strong>{item.cropName}</strong><span>{item.quantity} unidad(es) disponibles</span></div><b>{item.saleValue} Moneda 3</b></div>
+            <button className="primary" disabled={stakingBusy} onClick={() => sellCrop(cropId, item.quantity)}>Vender toda la cosecha</button>
+          </article>)}
+        </div> : <p className="note">Todavía no tenés cosechas para vender. Cuando una parcela esté lista, cosechala y aparecerá aquí.</p>}
+        <p className="note">Moneda 3 disponible: {farm?.balances.FRUIT.toFixed(2) ?? "—"}</p>
       </section> :
       tab === "Granja" ? <section className="content">
         <div className="section-heading"><div><span className="eyebrow">PRODUCCIÓN EN TIEMPO REAL</span><h2>Mis parcelas</h2></div><span className="pill">{farm?.plots.length ?? 0} parcelas</span></div>
