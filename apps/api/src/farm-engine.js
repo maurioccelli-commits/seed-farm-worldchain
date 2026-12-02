@@ -61,11 +61,11 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
     const harvestedAt = new Date(now).toISOString();
     farm.inventory.push({
       cropId: harvestedCrop.id, cropName: harvestedCrop.name, quantity: 1,
-      saleReward: harvestedCrop.fruitReward, harvestedAt
+      harvestedAt
     });
     farm.transactions ||= [];
     farm.transactions.push({ type: "harvest", cropId: harvestedCrop.id, cropName: harvestedCrop.name,
-      quantity: 1, unitSaleValue: harvestedCrop.fruitReward, occurredAt: harvestedAt });
+      quantity: 1, occurredAt: harvestedAt });
     Object.assign(plot, { cropId: null, cropConfig: null, plantedAt: null, watered: false, weeded: false,
       pestTreated: false, status: "harvested" });
   } else if (["water", "weed", "pesticide"].includes(action)) {
@@ -81,32 +81,6 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
 }
 
 
-export function sellInventory(farm, cropId, quantity, now = Date.now()) {
-  if (typeof cropId !== "string" || !cropId) throw new Error("Invalid crop");
-  if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error("Quantity must be a positive integer");
-  farm.inventory ||= [];
-  const available = farm.inventory
-    .filter(lot => lot.cropId === cropId)
-    .reduce((sum, lot) => sum + lot.quantity, 0);
-  if (available < quantity) throw new Error("Insufficient inventory");
-
-  let remaining = quantity;
-  let proceeds = 0;
-  const nextInventory = [];
-  for (const lot of farm.inventory) {
-    if (lot.cropId !== cropId || remaining === 0) {
-      nextInventory.push(lot);
-      continue;
-    }
-    const sold = Math.min(remaining, lot.quantity);
-    proceeds += sold * lot.saleReward;
-    remaining -= sold;
-    if (lot.quantity > sold) nextInventory.push({ ...lot, quantity: lot.quantity - sold });
-  }
-  if (!Number.isSafeInteger(proceeds) || proceeds < 0) throw new Error("Invalid sale proceeds");
-  farm.inventory = nextInventory;
-  farm.balances.FRUIT += proceeds;
-  farm.transactions ||= [];
-  farm.transactions.push({ type: "sale", cropId, quantity, proceeds, occurredAt: new Date(now).toISOString() });
-  return { ...farm, inventory: structuredClone(farm.inventory), transactions: structuredClone(farm.transactions), balances: { ...farm.balances }, soldQuantity: quantity, proceeds };
+export function sellInventory() {
+  throw new Error("El mercado dinámico todavía no está habilitado: falta aprobar la fórmula diaria de oferta y demanda.");
 }
