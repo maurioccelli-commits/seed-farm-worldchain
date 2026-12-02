@@ -75,7 +75,7 @@ class PostgresFarmRepository {
     } finally { client.release(); }
   }
 
-  async sellInventory(ownerId, cropId, quantity) {
+  async sellInventory(ownerId, cropId, quantity, now) {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
