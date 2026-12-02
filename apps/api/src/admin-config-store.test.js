@@ -27,3 +27,9 @@ test("rejects unknown settings, invalid values, and rates above the safety ceili
   await assert.rejects(store.updateStakingConfig(admin, { lockSeconds: 31_536_001 }));
   assert.equal((await store.getRecentAudit()).length, 0);
 });
+
+test("refuses unsafe staking defaults at initialization", async () => {
+  const store = createMemoryAdminConfigStore();
+  await assert.rejects(store.initialize({ enabled: false, rewardRateBps: 10_001, lockSeconds: 0 }));
+  await assert.rejects(store.initialize({ enabled: false, rewardRateBps: 0, lockSeconds: 31_536_001 }));
+});
