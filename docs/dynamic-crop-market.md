@@ -37,3 +37,17 @@ Esta regla está confirmada a nivel de producto, pero su fórmula matemática to
 ## Criterio de lanzamiento
 
 No habilitar ventas reales ni emitir Moneda 3 por ventas hasta que la fórmula, sus límites y los casos de prueba hayan sido aprobados. Los valores de prueba no deben presentarse como promesas de rentabilidad ni como precio de mercado de un token.
+
+## Peso de los productos y cuidado durante el crecimiento — regla confirmada
+
+El mercado se basará en los kilos que produzca cada cultivo. El peso final de una cosecha no será necesariamente fijo: cada planta parte de un peso base (X) y el cuidado durante sus etapas de crecimiento puede aumentarlo.
+
+En cada etapa de crecimiento habrá probabilidades de que ocurra alguno de estos incidentes:
+
+- **Parcela seca:** el jugador debe regar.
+- **Maleza:** el jugador debe podar/desmalezar.
+- **Plaga:** el jugador debe aplicar herbicida.
+
+Cuando el jugador realiza correctamente la acción de mantenimiento que corresponde al incidente, esa acción suma peso al producto. Por tanto, el peso total en kilos se determina a partir del peso base más los incrementos obtenidos durante el ciclo de crecimiento. Los kilos cosechados serán la cantidad física que podrá venderse; el mercado aplicará el precio vigente por kilo al procesar cada venta.
+
+Todavía no están definidos y no deben inventarse: el peso base por cultivo, las probabilidades por etapa, si pueden ocurrir varios incidentes en una misma etapa, el peso añadido por cada acción, los plazos para atender un incidente, ni el tratamiento de incidentes no atendidos. Esta mecánica requiere implementación y pruebas; no debe confundirse con el mantenimiento simplificado que existe actualmente en el prototipo.
