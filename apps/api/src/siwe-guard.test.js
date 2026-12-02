@@ -22,6 +22,7 @@ function payload(overrides = {}) {
 ${values.address}
 
 ${values.statement}
+
 URI: ${values.uri}
 Version: ${values.version}
 Chain ID: ${values.chainId}
@@ -32,7 +33,10 @@ Expiration Time: ${values.expirationTime}`;
 }
 
 test("accepts a correctly scoped World Chain SIWE payload", () => {
-  const parsed = validateSiwePayload(payload(), nonce, "https://farm.example", now);
+  const input = payload();
+  const { parseSiweMessage } = await import("@worldcoin/minikit-js/siwe");
+  console.log("SIWE_PARSED_DEBUG", parseSiweMessage(input.message));
+  const parsed = validateSiwePayload(input, nonce, "https://farm.example", now);
   assert.equal(parsed.chainId, 480);
   assert.equal(parsed.domain, "farm.example");
 });
