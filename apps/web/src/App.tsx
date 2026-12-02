@@ -15,7 +15,7 @@ type Farm = {
   inventory: InventoryLot[];
   transactions: FarmTransaction[];
 };
-type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number; enabled: boolean };
+type Crop = { id: string; name: string; seedCost: number; growSeconds: number; enabled: boolean };
 type GameConfig = { crops: Crop[]; actionCosts: { water: number; weed: number; pesticide: number } };
 type Auth = { authenticated: boolean; demo?: boolean; walletAddress: string | null };
 type Staking = { enabled: boolean; rewardRateBps: number; lockSeconds: number; principal: number; accruedRewards: number; stakedAt: string | null; unlockAt: string | null; canUnstake: boolean };
@@ -333,7 +333,7 @@ export default function App() {
         <p className="note">Moneda 3 disponible: {farm?.balances.FRUIT.toFixed(2) ?? "—"}</p>
         <p className="note">La venta está temporalmente deshabilitada hasta aprobar la fórmula del mercado. No se asigna ningún precio fijo ni se acredita Moneda 3 al cosechar.</p>
         <h3>Historial de cosechas y ventas</h3>
-        {farm?.transactions?.length ? <ul className="admin-audit">{farm.transactions.slice(-12).reverse().map((entry, index) => <li key={`${entry.occurredAt}-${index}`}><strong>{entry.type === "harvest" ? `Cosecha: ${entry.cropName ?? entry.cropId}` : `Venta: ${entry.cropName ?? entry.cropId}`}</strong><small>{entry.quantity} unidad(es) · {entry.type === "sale" ? `+${entry.proceeds ?? 0} Moneda 3` : `${entry.unitSaleValue ?? 0} Moneda 3 por unidad al vender`} · {new Date(entry.occurredAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay movimientos registrados.</p>}
+        {farm?.transactions?.length ? <ul className="admin-audit">{farm.transactions.slice(-12).reverse().map((entry, index) => <li key={`${entry.occurredAt}-${index}`}><strong>{entry.type === "harvest" ? `Cosecha: ${entry.cropName ?? entry.cropId}` : `Venta: ${entry.cropName ?? entry.cropId}`}</strong><small>{entry.quantity} unidad(es) · {entry.type === "sale" ? `+${entry.proceeds ?? 0} Moneda 3` : "Guardado en inventario"} · {new Date(entry.occurredAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay movimientos registrados.</p>}
       </section> :
       tab === "Granja" ? <section className="content">
         <div className="section-heading"><div><span className="eyebrow">PRODUCCIÓN EN TIEMPO REAL</span><h2>Mis parcelas</h2></div><span className="pill">{farm?.plots.length ?? 0} parcelas</span></div>
