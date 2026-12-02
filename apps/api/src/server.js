@@ -110,6 +110,21 @@ async function requireAdmin(req, res, next) {
   });
 }
 
+async function requireAdminMfa(req, res, next) {
+  return requireAdmin(req, res, async () => {
+    try {
+      const verified = req.sessionToken && await adminTotpStore.isVerified(
+        req.user.walletAddress, req.sessionToken
+      );
+      if (!verified) return res.status(403).json({ error: "Verificá el segundo factor para continuar." });
+      return next();
+    } catch (error) {
+      console.error("Admin MFA session lookup failed:", error);
+      return res.status(503).json({ error: "No se pudo validar el segundo factor." });
+    }
+  });
+}
+
 app.get("/health", async (_req, res) => {
   try {
     await farmRepository.ping();
@@ -196,7 +211,7 @@ app.post("/api/admin/verify-second-factor", requireTrustedOrigin, requireAdmin, 
     return res.status(401).json({ error: "Código de autenticación inválido o vencido." });
   }
   try {
-    const accepted = await adminTotpStore.consumeStep(req.user.walletAddress, matchedStep);
+    const accepted = await adminTotpStore.consumeStepAndGrant(req.user.walletAddress, matchedStep, req.sessionToken);
     if (!accepted) return res.status(409).json({ error: "Este código ya fue utilizado. Esperá al siguiente código." });
     return res.json({
       verified: true,
