@@ -100,3 +100,21 @@ En cada etapa de crecimiento habrá probabilidades de que ocurra alguno de estos
 Cuando el jugador realiza correctamente la acción de mantenimiento que corresponde al incidente, esa acción suma peso al producto. Por tanto, el peso total en kilos se determina a partir del peso base más los incrementos obtenidos durante el ciclo de crecimiento. Los kilos cosechados serán la cantidad física que podrá venderse; el mercado aplicará el precio vigente por kilo al procesar cada venta.
 
 Todavía no están definidos y no deben inventarse: el peso base por cultivo, las probabilidades por etapa, si pueden ocurrir varios incidentes en una misma etapa, el peso añadido por cada acción, los plazos para atender un incidente, ni el tratamiento de incidentes no atendidos. Esta mecánica requiere implementación y pruebas; no debe confundirse con el mantenimiento simplificado que existe actualmente en el prototipo.
+
+
+## Fórmula FRUIT confirmada por el propietario
+
+La recompensa no es una tarifa fija por cultivo ni un precio fijo por kilo. Se reparte proporcionalmente desde el fondo todavía no asignado:
+
+```
+soldWeight = unitWeight * quantitySold
+fruitReward = (soldWeight / currentMarketWeight) * unallocatedPool
+```
+
+Solo el producto cosechado que permanece en los inventarios cuenta para `currentMarketWeight`. Los cultivos en pie no cuentan hasta que se cosechan. El peso vendido define la participación del jugador y el peso total cosechado en inventarios define el denominador. Al vender, el servidor usa los valores vigentes de peso del mercado y fondo no asignado.
+
+La ficha de semilla puede previsualizar Unit Weight y Est. Harvest Weight. Ejemplo proporcionado: **Leek**, Unit Weight 1 y Est. Harvest Weight 1; una cosecha completa produce aproximadamente 1 producto y añade aproximadamente 1 peso de mercado tras cosecharse. No generalizar esos valores a otros cultivos.
+
+La fórmula queda confirmada, pero faltan decisiones técnicas y económicas: tamaño/financiación/reposición del fondo, alcance del mercado (global o por cultivo), unidad y precisión del peso, redondeo y tratamiento de ventas simultáneas. El servidor debe ejecutar el cálculo y la actualización de inventario/fondo en una transacción atómica, con bloqueo para evitar doble asignación. Cada operación debe auditar peso vendido, peso total usado, fondo usado y FRUIT asignado. Cosechar aumenta inventario y peso de mercado, pero no acredita FRUIT; la asignación ocurre al vender.
+
+Hasta resolver los parámetros pendientes y probar concurrencia y redondeo, el endpoint de venta permanece deshabilitado.
