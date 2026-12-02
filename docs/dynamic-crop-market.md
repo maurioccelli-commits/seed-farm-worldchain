@@ -51,3 +51,43 @@ En cada etapa de crecimiento habrá probabilidades de que ocurra alguno de estos
 Cuando el jugador realiza correctamente la acción de mantenimiento que corresponde al incidente, esa acción suma peso al producto. Por tanto, el peso total en kilos se determina a partir del peso base más los incrementos obtenidos durante el ciclo de crecimiento. Los kilos cosechados serán la cantidad física que podrá venderse; el mercado aplicará el precio vigente por kilo al procesar cada venta.
 
 Todavía no están definidos y no deben inventarse: el peso base por cultivo, las probabilidades por etapa, si pueden ocurrir varios incidentes en una misma etapa, el peso añadido por cada acción, los plazos para atender un incidente, ni el tratamiento de incidentes no atendidos. Esta mecánica requiere implementación y pruebas; no debe confundirse con el mantenimiento simplificado que existe actualmente en el prototipo.
+
+
+## Regla de mercado FRUIT confirmada — fórmula de peso y fondo común
+
+Esta regla prevalece sobre las propuestas anteriores de precio fijo diario o precio calculado por volumen de ventas.
+
+### Peso de mercado
+
+Cada semilla/cultivo muestra una vista previa de **Unit Weight** (peso unitario) y **Est. Harvest Weight** (peso estimado de cosecha). El peso final depende del crecimiento y del cuidado de la planta. Solo el producto ya cosechado y que permanece en los inventarios contribuye a `currentMarketWeight`; los cultivos todavía plantados o creciendo no cuentan.
+
+### Fórmula de liquidación
+
+```
+soldWeight = unitWeight * quantitySold
+fruitReward = (soldWeight / currentMarketWeight) * unallocatedPool
+```
+
+La recompensa FRUIT es la participación proporcional del peso vendido sobre el peso total que cuenta para el mercado, multiplicada por el fondo FRUIT aún no asignado. El peso aumenta el denominador mientras el producto está en inventario y determina el peso de reclamación al vender.
+
+### Ejemplo de semilla: Leek
+
+- Unit Weight: 1.
+- Est. Harvest Weight: 1.
+- Una cosecha completa produce aproximadamente 1 unidad de producto y añade aproximadamente 1 unidad de peso de mercado una vez cosechada.
+
+Estos valores son el ejemplo de Leek proporcionado por el propietario; no se aplican automáticamente a otros cultivos.
+
+### Requisitos de implementación
+
+- El servidor calcula la liquidación con peso e inventario autoritativos.
+- Cada venta toma una instantánea consistente de `currentMarketWeight` y `unallocatedPool`.
+- Cálculo, descuento de inventario, actualización del peso en mercado y asignación del fondo deben ser atómicos.
+- Bloquear ventas concurrentes para impedir que varias operaciones reclamen dos veces la misma porción del fondo.
+- Registrar cultivo, cantidad, peso unitario, `soldWeight`, denominador usado, fondo disponible usado, FRUIT asignado y fecha.
+- No asignar más FRUIT del que queda en `unallocatedPool`; definir precisión y redondeo deterministas.
+- Cosechar agrega producto y peso al inventario, pero no paga FRUIT. FRUIT se asigna al vender.
+
+### Parámetros aún pendientes
+
+No se han definido el tamaño y la financiación del `unallocatedPool`, la unidad y precisión del peso, el redondeo, el alcance del mercado (global o separado por cultivo), ni cómo se repone/libera nuevo fondo. No inventar esos valores ni activar pagos reales hasta acordarlos y probar la liquidación concurrente.
