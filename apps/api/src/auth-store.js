@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
 import { pool } from "./db.js";
-import { pool } from "./db.js";
 
 const hashToken = value => createHash("sha256").update(value).digest("hex");
 const makeToken = () => randomBytes(32).toString("base64url");
