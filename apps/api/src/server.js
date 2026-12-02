@@ -231,8 +231,10 @@ app.post("/api/admin/verify-second-factor", requireTrustedOrigin, requireAdmin, 
   }
 });
 
-app.get("/api/admin/overview", requireAdmin, (_req, res) => {
-  return res.json({
+app.get("/api/admin/overview", requireAdmin, async (_req, res) => {
+  try {
+    stakingConfig = await adminConfigStore.getStakingConfig();
+    return res.json({
     authorized: true,
     staking: {
       enabled: stakingConfig.enabled,
@@ -247,7 +249,11 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
       secondFactorConfigured: Boolean(process.env.ADMIN_TOTP_SECRET),
       note: "Las modificaciones requieren wallet autorizada y segundo factor temporal vinculado a esta sesión."
     }
-  });
+    });
+  } catch (error) {
+    console.error("Admin overview read failed:", error);
+    return res.status(503).json({ error: "No se pudo cargar el resumen administrativo." });
+  }
 });
 
 app.get("/api/admin/economy", requireAdmin, async (_req, res) => {
@@ -282,6 +288,7 @@ app.post("/api/admin/economy/staking", requireTrustedOrigin, requireAdminMfa, as
 app.get("/api/staking", requireAuth, async (req, res) => {
   try {
     const farm = await farmRepository.getFarm(req.user.ownerId);
+    stakingConfig = await adminConfigStore.getStakingConfig();
     return res.json({
       ...snapshotStaking(farm, Date.now(), stakingConfig),
       currency1Balance: farm.balances.SEED,
@@ -303,6 +310,7 @@ app.post("/api/staking/actions", requireTrustedOrigin, requireAuth, async (req, 
     return res.status(400).json({ error: "La cantidad debe ser un entero positivo" });
   }
   try {
+    stakingConfig = await adminConfigStore.getStakingConfig();
     return res.json(await farmRepository.applyStakingAction(
       req.user.ownerId, action, amount, Date.now(), stakingConfig
     ));
