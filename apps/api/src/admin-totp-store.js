@@ -63,6 +63,8 @@ class PostgresAdminTotpStore {
   }
 }
 
+export function createMemoryAdminTotpStore() { return new MemoryAdminTotpStore(); }
+
 export const adminTotpStore = pool
   ? new PostgresAdminTotpStore(pool)
   : new MemoryAdminTotpStore();
