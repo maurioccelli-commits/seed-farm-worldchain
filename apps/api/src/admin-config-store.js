@@ -131,6 +131,8 @@ class PostgresAdminConfigStore {
   }
 }
 
+export function createMemoryAdminConfigStore() { return new MemoryAdminConfigStore(); }
+
 export const adminConfigStore = pool
   ? new PostgresAdminConfigStore(pool)
   : new MemoryAdminConfigStore();
