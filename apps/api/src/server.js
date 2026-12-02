@@ -1,7 +1,7 @@
 import express from "express";
 import { verifySiweMessage } from "@worldcoin/minikit-js/siwe";
 import { validateSiwePayload } from "./siwe-guard.js";
-import { ACTION_COSTS, CROPS } from "./farm-engine.js";
+import { DEFAULT_GAME_CONFIG } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
 import { resolveAppOrigin } from "./origin-config.js";
@@ -11,6 +11,7 @@ import { isAdminWallet } from "./admin-auth.js";
 import { verifyTotp } from "./admin-totp.js";
 import { adminTotpStore } from "./admin-totp-store.js";
 import { adminConfigStore } from "./admin-config-store.js";
+import { adminGameConfigStore } from "./admin-game-config-store.js";
 
 const app = express();
 let stakingConfig = getStakingConfig();
@@ -138,9 +139,9 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-app.get("/api/game/config", (_req, res) => {
-  res.json({ crops: Object.values(CROPS), actionCosts: ACTION_COSTS,
-    note: "Valores temporales de prueba; no son tasas ni reglas económicas finales." });
+app.get("/api/game/config", async (_req, res) => {
+  try { return res.json({ ...(await adminGameConfigStore.getConfig()), note: "Valores temporales de prueba; no son reglas económicas finales." }); }
+  catch (error) { console.error("Game config read failed:", error); return res.status(503).json({ error: "No se pudo cargar la configuración del juego" }); }
 });
 
 app.get("/api/auth/nonce", async (_req, res) => {
@@ -256,6 +257,16 @@ app.get("/api/admin/overview", requireAdmin, async (_req, res) => {
   }
 });
 
+app.get("/api/admin/game-config", requireAdmin, async (_req, res) => {
+  try { return res.json({ config: await adminGameConfigStore.getConfig(), audit: await adminGameConfigStore.getRecentAudit(25) }); }
+  catch (error) { console.error("Admin game config read failed:", error); return res.status(503).json({ error: "No se pudo cargar la configuración de cultivos" }); }
+});
+
+app.post("/api/admin/game-config", requireTrustedOrigin, requireAdminMfa, async (req, res) => {
+  try { const result = await adminGameConfigStore.updateConfig(req.user.walletAddress, req.body); return res.json({ updated: true, config: result.after, auditRecorded: true }); }
+  catch (error) { return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid settings" }); }
+});
+
 app.get("/api/admin/economy", requireAdmin, async (_req, res) => {
   try {
     return res.json({
@@ -334,7 +345,8 @@ app.post("/api/farm/plots/:plotId/actions", requireTrustedOrigin, requireAuth, a
   const { action, cropId } = req.body ?? {};
   if (!/^[1-9][0-9]?$/.test(plotId)) return res.status(400).json({ error: "Parcela inválida" });
   try {
-    return res.json(await farmRepository.applyAction(req.user.ownerId, action, plotId, Date.now(), cropId || "tomato"));
+    const gameConfig = await adminGameConfigStore.getConfig();
+    return res.json(await farmRepository.applyAction(req.user.ownerId, action, plotId, Date.now(), cropId || "tomato", gameConfig));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     if (["Plot not found", "Unknown crop"].includes(message)) return res.status(404).json({ error: message });
@@ -352,6 +364,7 @@ async function start() {
   await authStore.initialize();
   await adminTotpStore.initialize();
   stakingConfig = await adminConfigStore.initialize(stakingConfig);
+  await adminGameConfigStore.initialize(DEFAULT_GAME_CONFIG);
   app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
 }
 start().catch(error => {
