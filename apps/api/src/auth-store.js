@@ -28,6 +28,9 @@ class MemoryAuthStore {
   }
   async createSession(walletAddress, ttlMs = 7 * 24 * 60 * 60 * 1000) {
     const normalizedAddress = normalizeWalletAddress(walletAddress);
+    for (const [key, session] of this.#sessions) {
+      if (session.expiresAt <= this.now()) this.#sessions.delete(key);
+    }
     if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > 30 * 24 * 60 * 60 * 1000) throw new Error("Invalid session lifetime");
     const token = makeToken();
     this.#sessions.set(hashToken(token), {
@@ -87,6 +90,7 @@ class PostgresAuthStore {
   }
   async createSession(walletAddress, ttlMs = 7 * 24 * 60 * 60 * 1000) {
     const normalizedAddress = normalizeWalletAddress(walletAddress);
+    await this.pool.query("DELETE FROM auth_sessions WHERE expires_at <= NOW()");
     if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > 30 * 24 * 60 * 60 * 1000) throw new Error("Invalid session lifetime");
     const token = makeToken();
     await this.pool.query(
