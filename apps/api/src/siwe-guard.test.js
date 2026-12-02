@@ -35,7 +35,7 @@ Expiration Time: ${values.expirationTime}`;
 test("accepts a correctly scoped World Chain SIWE payload", () => {
   const input = payload();
   const parsed = validateSiwePayload(input, nonce, "https://farm.example", now);
-  assert.equal(parsed.chain_id, 480);
+  assert.equal(parsed.chain_id, "480");
   assert.equal(parsed.domain, "farm.example");
 });
 
