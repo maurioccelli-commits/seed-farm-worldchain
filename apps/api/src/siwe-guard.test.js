@@ -15,7 +15,8 @@ function payload(overrides = {}) {
     chainId: "480",
     nonce,
     issuedAt: "2026-12-02T00:59:00.000Z",
-    expirationTime: "2026-12-02T01:05:00.000Z"
+    expirationTime: "2026-12-02T01:05:00.000Z",
+    notBefore: null
   };
   Object.assign(values, overrides);
   const message = `${values.domain} wants you to sign in with your Ethereum account:
@@ -57,4 +58,22 @@ for (const [name, overrides, expectedNonce] of [
 test("rejects malformed wallet addresses and non-alphanumeric nonces", () => {
   assert.throws(() => validateSiwePayload(payload({ address: "0x1234" }), nonce, "https://farm.example", now));
   assert.throws(() => validateSiwePayload(payload(), "bad-nonce", "https://farm.example", now));
+});
+
+test("accepts a SIWE message whose not-before time has passed", () => {
+  assert.doesNotThrow(() => validateSiwePayload(
+    payload({ notBefore: "2026-12-02T00:59:30.000Z" }), nonce, "https://farm.example", now
+  ));
+});
+
+test("rejects a SIWE message whose not-before time is in the future", () => {
+  assert.throws(() => validateSiwePayload(
+    payload({ notBefore: "2026-12-02T01:01:00.000Z" }), nonce, "https://farm.example", now
+  ));
+});
+
+test("rejects a malformed SIWE not-before time", () => {
+  assert.throws(() => validateSiwePayload(
+    payload({ notBefore: "not-a-date" }), nonce, "https://farm.example", now
+  ));
 });
