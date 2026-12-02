@@ -1,5 +1,6 @@
 import { pool } from "./db.js";
 import { createFarm, applyFarmAction, snapshotFarm } from "./farm-engine.js";
+import { applyStakingAction } from "./staking-engine.js";
 
 class MemoryFarmRepository {
   mode = "memory-development-only";
@@ -15,6 +16,14 @@ class MemoryFarmRepository {
     if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
     const farm = structuredClone(this.#farms.get(ownerId));
     const updated = applyFarmAction(farm, action, plotId, now, cropId);
+    this.#farms.set(ownerId, farm);
+    return updated;
+  }
+
+  async applyStakingAction(ownerId, action, amount, now, config) {
+    if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
+    const farm = structuredClone(this.#farms.get(ownerId));
+    const updated = applyStakingAction(farm, action, amount, now, config);
     this.#farms.set(ownerId, farm);
     return updated;
   }
@@ -48,6 +57,29 @@ class PostgresFarmRepository {
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1", [ownerId]);
       await client.query("COMMIT");
       return snapshotFarm(result.rows[0].state);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async applyStakingAction(ownerId, action, amount, now, config) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING",
+        [ownerId, JSON.stringify(createFarm(ownerId))]
+      );
+      const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
+      const farm = result.rows[0].state;
+      const updated = applyStakingAction(farm, action, amount, now, config);
+      await client.query(
+        "UPDATE farms SET state = $2::jsonb, updated_at = NOW() WHERE owner_id = $1",
+        [ownerId, JSON.stringify(farm)]
+      );
+      await client.query("COMMIT");
+      return updated;
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
