@@ -5,11 +5,18 @@ const SETTINGS_KEY = "staking";
 
 function normalizeConfig(value) {
   if (!value || typeof value !== "object") throw new Error("Invalid persisted staking configuration");
-  return createStakingConfig({
+  const config = createStakingConfig({
     enabled: value.enabled,
     rewardRateBps: value.rewardRateBps,
     lockSeconds: value.lockSeconds
   });
+  if (config.rewardRateBps > 10_000) {
+    throw new Error("The technical safety ceiling is 10000 basis points (100% annualized)");
+  }
+  if (config.lockSeconds > 31_536_000) {
+    throw new Error("The technical lock ceiling is one year");
+  }
+  return config;
 }
 
 function validatePatch(current, patch) {
