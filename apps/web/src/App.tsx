@@ -13,6 +13,7 @@ type Farm = {
 };
 type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number };
 type Auth = { authenticated: boolean; demo?: boolean; walletAddress: string | null };
+type Staking = { enabled: boolean; rewardRateBps: number; lockSeconds: number; principal: number; accruedRewards: number; stakedAt: string | null; unlockAt: string | null; canUnstake: boolean };
 const API = import.meta.env.VITE_API_URL ?? "";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -36,18 +37,23 @@ export default function App() {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [crops, setCrops] = useState<Crop[]>([]);
+  const [staking, setStaking] = useState<Staking | null>(null);
+  const [stakeAmount, setStakeAmount] = useState("10");
+  const [stakingBusy, setStakingBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyPlot, setBusyPlot] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
-    const [nextFarm, config] = await Promise.all([
+    const [nextFarm, config, nextStaking] = await Promise.all([
       request<Farm>("/api/farm"),
-      request<{ crops: Crop[] }>("/api/game/config")
+      request<{ crops: Crop[] }>("/api/game/config"),
+      request<Staking>("/api/staking")
     ]);
     setFarm(nextFarm);
     setCrops(config.crops);
+    setStaking(nextStaking);
   }, []);
 
   useEffect(() => {
@@ -84,7 +90,7 @@ export default function App() {
     setAuthBusy(true);
     try {
       await request("/api/auth/logout", { method: "POST" });
-      setAuth(null); setFarm(null);
+      setAuth(null); setFarm(null); setStaking(null);
       setNotice("Sesión cerrada.");
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cerrar la sesión"); }
     finally { setAuthBusy(false); }
@@ -109,6 +115,24 @@ export default function App() {
     finally { setBusyPlot(null); }
   }
 
+  async function stakingAction(action: "stake" | "unstake" | "claim") {
+    setStakingBusy(true); setError(""); setNotice("");
+    try {
+      const amount = Number(stakeAmount);
+      if (action === "stake" && (!Number.isSafeInteger(amount) || amount <= 0)) {
+        throw new Error("Ingresá una cantidad entera positiva de Moneda 1.");
+      }
+      await request("/api/staking/actions", {
+        method: "POST",
+        body: JSON.stringify(action === "stake" ? { action, amount } : { action })
+      });
+      await refresh();
+      setNotice(action === "stake" ? "Stake realizado correctamente." : action === "unstake" ? "Capital retirado de staking." : "Recompensas acreditadas en Moneda 2.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo completar la operación de staking");
+    } finally { setStakingBusy(false); }
+  }
+
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>SEED FARM</strong><small>Tu granja en World Chain</small></div></div>
@@ -131,6 +155,21 @@ export default function App() {
     {error && <div className="alert error" role="alert">{error}</div>}
     {notice && <div className="alert success" role="status">{notice}</div>}
     {loading ? <section className="content"><p>Cargando tu granja…</p></section> : !auth ? <section className="content placeholder"><span className="eyebrow">ACCESO SEGURO</span><h2>Conectá tu wallet</h2><p>La granja se vincula a tu dirección de World Chain. No compartimos ni solicitamos claves privadas.</p><button className="primary" disabled={authBusy} onClick={signIn}>Conectar con World App</button></section> :
+      tab === "Staking" ? <section className="content placeholder">
+        <span className="eyebrow">MONEDA 1 → MONEDA 2</span>
+        <h2>Staking de tu granja</h2>
+        {!staking?.enabled ? <><p>El staking todavía está deshabilitado mientras se terminan de verificar las reglas económicas de la aplicación de referencia.</p><p className="note">No se aplican tasas ni bloqueos inventados. Cuando se aprueben, se configurarán desde el servidor.</p></> :
+          <>
+            <div className="balances">
+              <article className="balance seed"><span>🌰</span><div><small>Capital en staking</small><strong>{staking.principal.toFixed(2)}</strong><p>Moneda 1</p></div></article>
+              <article className="balance gc"><span>💧</span><div><small>Recompensas pendientes</small><strong>{staking.accruedRewards.toFixed(8)}</strong><p>Moneda 2</p></div></article>
+            </div>
+            <p className="note">Tasa configurada: {(staking.rewardRateBps / 100).toFixed(2)}% anual · Plazo de bloqueo: {staking.lockSeconds ? duration(staking.lockSeconds) : "sin bloqueo"}.</p>
+            {staking.principal === 0 ? <div className="plant-row"><input aria-label="Cantidad de Moneda 1 para staking" type="number" min="1" step="1" value={stakeAmount} onChange={event => setStakeAmount(event.target.value)} /><button className="primary" disabled={stakingBusy} onClick={() => stakingAction("stake")}>Depositar Moneda 1</button></div> :
+              <button className="secondary" disabled={stakingBusy || !staking.canUnstake} onClick={() => stakingAction("unstake")}>{staking.canUnstake ? "Retirar capital" : "Capital bloqueado"}</button>}
+            <button className="plot-action" disabled={stakingBusy || staking.accruedRewards <= 0} onClick={() => stakingAction("claim")}>Cobrar recompensas</button>
+          </>}
+      </section> :
       tab === "Granja" ? <section className="content">
         <div className="section-heading"><div><span className="eyebrow">PRODUCCIÓN EN TIEMPO REAL</span><h2>Mis parcelas</h2></div><span className="pill">{farm?.plots.length ?? 0} parcelas</span></div>
         <div className="farm-grid">{farm?.plots.map(plot => {
