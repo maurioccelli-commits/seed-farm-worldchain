@@ -135,7 +135,7 @@ export default function App() {
 
   return <main className="shell">
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">🌱</span><div><strong>SEED FARM</strong><small>Tu granja en World Chain</small></div></div>
+      <div className="brand"><span className="brand-mark">🌱</span><div><strong>GRANJA</strong><small>Tu granja en World Chain</small></div></div>
       <button className="wallet" disabled={authBusy} onClick={() => auth?.authenticated ? signOut() : signIn()}>{authBusy ? "Conectando…" : auth?.authenticated ? `${auth.walletAddress?.slice(0, 6)}…${auth.walletAddress?.slice(-4)} · Salir` : auth?.demo ? "Web · modo demostración" : "Conectar World App"}</button>
     </header>
     <section className="hero">
@@ -189,6 +189,6 @@ export default function App() {
         })}</div>
         <p className="note">{auth.demo ? "Modo demostración local: balances ficticios, no son tokens transferibles." : "Cuenta vinculada a tu wallet. Los balances siguen siendo valores de prueba, no tokens transferibles."}</p>
       </section> : <section className="content placeholder"><span className="eyebrow">MÓDULO EN CONSTRUCCIÓN</span><h2>{tab}</h2><p>Este módulo se habilitará después de completar persistencia, autenticación y reglas económicas auditables.</p><button className="secondary" onClick={() => setTab("Granja")}>Volver a la granja</button></section>}
-    <footer>Seed Farm · Prototipo de desarrollo · World Chain</footer>
+    <footer>Granja · Prototipo de desarrollo · World Chain</footer>
   </main>;
 }
