@@ -70,7 +70,7 @@ export default function App() {
       const { nonce } = await request<{ nonce: string }>("/api/auth/nonce");
       const result = await MiniKit.walletAuth({
         nonce,
-        statement: "Sign in to Seed Farm",
+        statement: "Sign in to World Chain Farm",
         expirationTime: new Date(Date.now() + 5 * 60 * 1000)
       });
       if (result.executedWith === "fallback") throw new Error("La autenticación de World App no está disponible en este entorno.");
