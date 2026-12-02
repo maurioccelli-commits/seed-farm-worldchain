@@ -44,3 +44,21 @@ test("rejects invalid configured starting balances", () => {
   assert.throws(() => createFarm("tester", { SEED: -1, GC: 0, FRUIT: 0 }), /non-negative/);
   assert.throws(() => createFarm("tester", { SEED: 0, GC: Infinity, FRUIT: 0 }), /non-negative/);
 });
+
+
+test("planting snapshots crop terms so later config changes do not alter a growing crop", () => {
+  const farm = createFarm("tester");
+  const config = {
+    crops: [{ id: "tomato", name: "Tomate especial", seedCost: 5, growSeconds: 120, fruitReward: 19, enabled: true }],
+    actionCosts: { water: 2, weed: 3, pesticide: 4 }
+  };
+  applyFarmAction(farm, "plant", 1, 1_000_000, "tomato", config);
+  const changedConfig = {
+    crops: [{ id: "tomato", name: "Tomate", seedCost: 50, growSeconds: 3600, fruitReward: 1, enabled: false }],
+    actionCosts: { water: 2, weed: 3, pesticide: 4 }
+  };
+  assert.equal(snapshotFarm(farm, 1_120_000).plots[0].ready, true);
+  assert.throws(() => applyFarmAction(createFarm("other"), "plant", 1, 1_000_000, "tomato", changedConfig), /Unknown or disabled/);
+  applyFarmAction(farm, "harvest", 1, 1_120_000, "tomato", changedConfig);
+  assert.equal(farm.balances.FRUIT, 19);
+});
