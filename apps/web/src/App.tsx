@@ -14,6 +14,7 @@ type Farm = {
 type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number };
 type Auth = { authenticated: boolean; demo?: boolean; walletAddress: string | null };
 type Staking = { enabled: boolean; rewardRateBps: number; lockSeconds: number; principal: number; accruedRewards: number; stakedAt: string | null; unlockAt: string | null; canUnstake: boolean };
+type AdminEconomy = { staking: { enabled: boolean; rewardRateBps: number; lockSeconds: number }; audit: Array<{ actorWallet: string; action?: string; before: unknown; after: unknown; createdAt: string }> };
 const API = import.meta.env.VITE_API_URL ?? "";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -40,10 +41,39 @@ export default function App() {
   const [staking, setStaking] = useState<Staking | null>(null);
   const [stakeAmount, setStakeAmount] = useState("10");
   const [stakingBusy, setStakingBusy] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminMfaConfigured, setAdminMfaConfigured] = useState(false);
+  const [adminMfaCode, setAdminMfaCode] = useState("");
+  const [adminMfaVerified, setAdminMfaVerified] = useState(false);
+  const [adminEconomy, setAdminEconomy] = useState<AdminEconomy | null>(null);
+  const [adminEnabled, setAdminEnabled] = useState(false);
+  const [adminRate, setAdminRate] = useState("0");
+  const [adminLock, setAdminLock] = useState("0");
+  const [adminBusy, setAdminBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyPlot, setBusyPlot] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const loadAdmin = useCallback(async () => {
+    try {
+      const [overview, economy] = await Promise.all([
+        request<{ security: { secondFactorConfigured: boolean } }>("/api/admin/overview"),
+        request<AdminEconomy>("/api/admin/economy")
+      ]);
+      setIsAdmin(true);
+      setAdminMfaConfigured(overview.security.secondFactorConfigured);
+      setAdminEconomy(economy);
+      setAdminEnabled(economy.staking.enabled);
+      setAdminRate(String(economy.staking.rewardRateBps));
+      setAdminLock(String(economy.staking.lockSeconds));
+    } catch {
+      setIsAdmin(false);
+      setAdminMfaConfigured(false);
+      setAdminMfaVerified(false);
+      setAdminEconomy(null);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     const [nextFarm, config, nextStaking] = await Promise.all([
@@ -61,7 +91,7 @@ export default function App() {
       setAuth(session);
       await refresh();
     }).catch(() => setAuth(null)).finally(() => setLoading(false));
-  }, [refresh]);
+  }, [refresh, loadAdmin]);
 
   async function signIn() {
     setAuthBusy(true); setError(""); setNotice("");
@@ -91,6 +121,7 @@ export default function App() {
     try {
       await request("/api/auth/logout", { method: "POST" });
       setAuth(null); setFarm(null); setStaking(null);
+      setIsAdmin(false); setAdminMfaVerified(false); setAdminEconomy(null);
       setNotice("Sesión cerrada.");
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cerrar la sesión"); }
     finally { setAuthBusy(false); }
@@ -133,7 +164,43 @@ export default function App() {
     } finally { setStakingBusy(false); }
   }
 
-  return <main className="shell">
+
+  async function verifyAdminMfa() {
+    setAdminBusy(true); setError(""); setNotice("");
+    try {
+      await request("/api/admin/verify-second-factor", {
+        method: "POST", body: JSON.stringify({ code: adminMfaCode })
+      });
+      setAdminMfaVerified(true);
+      setAdminMfaCode("");
+      setNotice("Segundo factor verificado para esta sesión durante cinco minutos.");
+    } catch (e) {
+      setAdminMfaVerified(false);
+      setError(e instanceof Error ? e.message : "No se pudo verificar el segundo factor");
+    } finally { setAdminBusy(false); }
+  }
+
+  async function saveAdminStaking() {
+    setAdminBusy(true); setError(""); setNotice("");
+    try {
+      const rewardRateBps = Number(adminRate);
+      const lockSeconds = Number(adminLock);
+      if (!Number.isSafeInteger(rewardRateBps) || !Number.isSafeInteger(lockSeconds)) {
+        throw new Error("La tasa y el plazo deben ser números enteros.");
+      }
+      await request("/api/admin/economy/staking", {
+        method: "POST",
+        body: JSON.stringify({ enabled: adminEnabled, rewardRateBps, lockSeconds })
+      });
+      setAdminMfaVerified(false);
+      await loadAdmin();
+      await refresh();
+      setNotice("Configuración económica guardada y registrada en auditoría.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar la configuración");
+    } finally { setAdminBusy(false); }
+  }
+\n  return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>GRANJA</strong><small>Tu granja en World Chain</small></div></div>
       <button className="wallet" disabled={authBusy} onClick={() => auth?.authenticated ? signOut() : signIn()}>{authBusy ? "Conectando…" : auth?.authenticated ? `${auth.walletAddress?.slice(0, 6)}…${auth.walletAddress?.slice(-4)} · Salir` : auth?.demo ? "Web · modo demostración" : "Conectar World App"}</button>
@@ -151,10 +218,33 @@ export default function App() {
       <article className="balance gc"><span>💧</span><div><small>Moneda 2</small><strong>{farm?.balances.GC.toFixed(2) ?? "—"}</strong><p>Agua y herramientas</p></div></article>
       <article className="balance fruit"><span>🍓</span><div><small>Moneda 3</small><strong>{farm?.balances.FRUIT.toFixed(2) ?? "—"}</strong><p>Frutos cosechados</p></div></article>
     </section>
-    <nav className="tabs">{["Granja", "Semillas", "Staking", "Mercado", "Billetera"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</nav>
+    <nav className="tabs">{["Granja", "Semillas", "Staking", "Mercado", "Billetera", ...(isAdmin ? ["Administración"] : [])].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</nav>
     {error && <div className="alert error" role="alert">{error}</div>}
     {notice && <div className="alert success" role="status">{notice}</div>}
     {loading ? <section className="content"><p>Cargando tu granja…</p></section> : !auth ? <section className="content placeholder"><span className="eyebrow">ACCESO SEGURO</span><h2>Conectá tu wallet</h2><p>La granja se vincula a tu dirección de World Chain. No compartimos ni solicitamos claves privadas.</p><button className="primary" disabled={authBusy} onClick={signIn}>Conectar con World App</button></section> :
+      tab === "Administración" && isAdmin ? <section className="content placeholder">
+        <span className="eyebrow">CONTROL DEL PROYECTO</span>
+        <h2>Administración económica</h2>
+        <p>Los cambios quedan registrados con wallet, valores anteriores y nuevos. Los límites técnicos no representan tasas recomendadas ni reglas económicas definitivas.</p>
+        {!adminMfaConfigured ? <p className="note">El segundo factor no está configurado en el servidor. No se permiten modificaciones.</p> :
+          <>
+            <div className="plant-row">
+              <input aria-label="Código de autenticación de seis dígitos" inputMode="numeric" maxLength={6} placeholder="Código autenticador" value={adminMfaCode} onChange={event => setAdminMfaCode(event.target.value.replace(/\\D/g, "").slice(0,6))} />
+              <button className="secondary" disabled={adminBusy || adminMfaCode.length !== 6} onClick={verifyAdminMfa}>Verificar código</button>
+            </div>
+            <p className="note">{adminMfaVerified ? "Segundo factor verificado para esta sesión." : "Verificá el código para habilitar cambios durante cinco minutos."}</p>
+            <label className="admin-toggle"><input type="checkbox" checked={adminEnabled} onChange={event => setAdminEnabled(event.target.checked)} /> Habilitar staking</label>
+            <label className="admin-field">Tasa anual (puntos básicos)
+              <input type="number" min="0" max="10000" step="1" value={adminRate} onChange={event => setAdminRate(event.target.value)} />
+            </label>
+            <label className="admin-field">Bloqueo (segundos)
+              <input type="number" min="0" max="31536000" step="1" value={adminLock} onChange={event => setAdminLock(event.target.value)} />
+            </label>
+            <button className="primary" disabled={adminBusy || !adminMfaVerified || !adminMfaConfigured} onClick={saveAdminStaking}>Guardar configuración</button>
+          </>}
+        <h3>Últimos cambios</h3>
+        {adminEconomy?.audit.length ? <ul className="admin-audit">{adminEconomy.audit.map((entry, index) => <li key={index}><strong>{entry.action ?? "Configuración actualizada"}</strong><small>{entry.actorWallet.slice(0,6)}…{entry.actorWallet.slice(-4)} · {new Date(entry.createdAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay modificaciones registradas.</p>}
+      </section> :
       tab === "Staking" ? <section className="content placeholder">
         <span className="eyebrow">MONEDA 1 → MONEDA 2</span>
         <h2>Staking de tu granja</h2>
