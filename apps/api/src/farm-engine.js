@@ -15,7 +15,7 @@ export function createFarm(ownerId, startingBalances = { SEED: 100, GC: 100, FRU
   return {
     ownerId, balances: { SEED: startingBalances.SEED, GC: startingBalances.GC, FRUIT: startingBalances.FRUIT },
     staking: { principal: 0, accruedRewards: 0, stakedAt: null, lastAccruedAt: null, unlockAt: null },
-    inventory: [],
+    inventory: [], transactions: [],
     plots: Array.from({ length: PLOT_COUNT }, (_, index) => ({
       id: index + 1, cropId: null, plantedAt: null, watered: false,
       weeded: false, pestTreated: false, status: "empty"
@@ -58,10 +58,14 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
     if (!state.ready) throw new Error("Crop is not ready");
     const harvestedCrop = plot.cropConfig || CROPS[plot.cropId];
     farm.inventory ||= [];
+    const harvestedAt = new Date(now).toISOString();
     farm.inventory.push({
       cropId: harvestedCrop.id, cropName: harvestedCrop.name, quantity: 1,
-      saleReward: harvestedCrop.fruitReward, harvestedAt: new Date(now).toISOString()
+      saleReward: harvestedCrop.fruitReward, harvestedAt
     });
+    farm.transactions ||= [];
+    farm.transactions.push({ type: "harvest", cropId: harvestedCrop.id, cropName: harvestedCrop.name,
+      quantity: 1, unitSaleValue: harvestedCrop.fruitReward, occurredAt: harvestedAt });
     Object.assign(plot, { cropId: null, cropConfig: null, plantedAt: null, watered: false, weeded: false,
       pestTreated: false, status: "harvested" });
   } else if (["water", "weed", "pesticide"].includes(action)) {
@@ -77,7 +81,7 @@ export function applyFarmAction(farm, action, plotId, now = Date.now(), cropId =
 }
 
 
-export function sellInventory(farm, cropId, quantity) {
+export function sellInventory(farm, cropId, quantity, now = Date.now()) {
   if (typeof cropId !== "string" || !cropId) throw new Error("Invalid crop");
   if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error("Quantity must be a positive integer");
   farm.inventory ||= [];
@@ -102,5 +106,7 @@ export function sellInventory(farm, cropId, quantity) {
   if (!Number.isSafeInteger(proceeds) || proceeds < 0) throw new Error("Invalid sale proceeds");
   farm.inventory = nextInventory;
   farm.balances.FRUIT += proceeds;
-  return { ...farm, inventory: structuredClone(farm.inventory), balances: { ...farm.balances }, soldQuantity: quantity, proceeds };
+  farm.transactions ||= [];
+  farm.transactions.push({ type: "sale", cropId, quantity, proceeds, occurredAt: new Date(now).toISOString() });
+  return { ...farm, inventory: structuredClone(farm.inventory), transactions: structuredClone(farm.transactions), balances: { ...farm.balances }, soldQuantity: quantity, proceeds };
 }
