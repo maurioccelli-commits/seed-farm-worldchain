@@ -18,10 +18,16 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - Automatic creation of the `farms`, `auth_nonces`, and `auth_sessions` tables at API startup; SQL schemas are also documented in `apps/api/migrations/`.
 - Development-only in-memory storage when `DATABASE_URL` is absent.
 - Production startup refuses to run without `DATABASE_URL`.
-- Shared PostgreSQL connection pool plus one-time nonce and hashed-session storage primitives are implemented and unit-tested. The public SIWE verification endpoints and session middleware are still pending; production gameplay remains blocked.
-- World App detection is only a UI hint; wallet authentication (MiniKit `walletAuth` / SIWE) is not yet implemented. World ID verification is a separate, optional identity layer.
+- Shared PostgreSQL connection pool, one-time alphanumeric nonce storage, and hashed-session storage are implemented and unit-tested.
+- SIWE wallet login is integrated with MiniKit 2.x: nonce issuance, backend signature verification through the official MiniKit SIWE helper, exact app-origin and World Chain (480) checks, expiry/issued-at checks, and an HttpOnly session cookie.
+- Farm ownership is derived from the authenticated wallet session; browser-supplied owner IDs are no longer accepted. Local development retains an explicit demo identity; production requires a valid session.
+- World ID verification remains a separate, optional anti-sybil layer and is not used as a substitute for wallet ownership.
 - All crop prices, growth times, starting balances, and rewards are temporary test values, not final economy rules.
 - No real tokens, staking contracts, DEX liquidity, or live trading are enabled.
+
+## Wallet authentication configuration
+
+The API exposes `GET /api/auth/nonce`, `POST /api/auth/verify`, `GET /api/auth/me`, and `POST /api/auth/logout`. The frontend uses `MiniKit.walletAuth()` from the installed MiniKit 2.0.3 SDK and sends the signed SIWE payload to the API. Production requires `APP_ORIGIN`; for split-origin hosting, configure `CORS_ORIGIN` and `COOKIE_SAME_SITE=None`. Never use wildcard origins with credentialed cookies.
 
 ## Local development
 
@@ -42,7 +48,7 @@ The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:30
 
 ## PostgreSQL configuration
 
-Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10). For a separately hosted frontend, set `CORS_ORIGIN` to its exact HTTPS origin (comma-separated if there are multiple). The API rejects origins not on that allowlist. For a same-origin reverse proxy, `CORS_ORIGIN` can remain empty.
+Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10). Set `APP_ORIGIN` to the exact public frontend origin (scheme + host, no path); production startup refuses to run without it. For a separately hosted frontend, set `CORS_ORIGIN` to its exact HTTPS origin (comma-separated if there are multiple) and `COOKIE_SAME_SITE=None` when frontend and API are cross-site. For same-site or same-origin hosting, keep `COOKIE_SAME_SITE=Lax`. Cross-site cookies require HTTPS. The API rejects origins not on its allowlist and enables credentialed CORS only for those origins.
 
 Do not commit database credentials. The API automatically creates the farm and authentication primitive tables on startup. In production, missing `DATABASE_URL` is a fatal configuration error rather than silently falling back to volatile storage.
 
@@ -53,8 +59,8 @@ For a split frontend/API deployment, configure `VITE_API_URL` at frontend build 
 ## Safety and launch gates
 
 1. Build and test on a test network before handling real assets.
-2. Authenticate each player's wallet server-side with MiniKit `walletAuth` / SIWE (including signature, domain, chain, nonce and expiry checks) before exposing personal farm data. World ID verification is a separate anti-sybil layer and must not be confused with wallet ownership. The current `demo-player` client identity is prototype-only and is not safe for public users.
-3. Consume each authentication nonce once, issue a short-lived secure session, and derive the farm owner from that session; never accept a client-supplied owner ID as proof of identity.
+2. Keep the SIWE login flow enabled only with a correctly configured `APP_ORIGIN`, exact CORS allowlist, HTTPS, and production PostgreSQL. Verify World App smart-account signatures through the official MiniKit SIWE verifier before public launch.
+3. Nonces are single-use; sessions are stored as hashes and issued in HttpOnly cookies. Farm owner identity is derived from the session, never from a client-supplied owner ID. Local `demo-player` mode is disabled in production.
 4. Keep crop timers, inventory, and game rewards server-authoritative.
 5. Never store private keys or wallet secrets in the client or repository.
 6. Do not promise token price, liquidity, yield, or profit.
