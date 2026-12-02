@@ -32,6 +32,10 @@ class MemoryFarmRepository {
 class PostgresFarmRepository {
   mode = "postgresql";
   constructor(pool) { this.pool = pool; }
+  createNewFarm(ownerId) {
+    // Production accounts must never receive the development/demo balances.
+    return createFarm(ownerId, { SEED: 0, GC: 0, FRUIT: 0 });
+  }
 
   async initialize() {
     await this.pool.query(`
@@ -52,7 +56,7 @@ class PostgresFarmRepository {
       await client.query("BEGIN");
       await client.query(
         "INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING",
-        [ownerId, JSON.stringify(createFarm(ownerId))]
+        [ownerId, JSON.stringify(this.createNewFarm(ownerId))]
       );
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1", [ownerId]);
       await client.query("COMMIT");
@@ -69,7 +73,7 @@ class PostgresFarmRepository {
       await client.query("BEGIN");
       await client.query(
         "INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING",
-        [ownerId, JSON.stringify(createFarm(ownerId))]
+        [ownerId, JSON.stringify(this.createNewFarm(ownerId))]
       );
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
       const farm = result.rows[0].state;
@@ -92,7 +96,7 @@ class PostgresFarmRepository {
       await client.query("BEGIN");
       await client.query(
         "INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING",
-        [ownerId, JSON.stringify(createFarm(ownerId))]
+        [ownerId, JSON.stringify(this.createNewFarm(ownerId))]
       );
       const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
       const farm = result.rows[0].state;
