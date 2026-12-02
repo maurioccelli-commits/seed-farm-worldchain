@@ -33,7 +33,7 @@ The API exposes `GET /api/auth/nonce`, `POST /api/auth/verify`, `GET /api/auth/m
 
 ## Administrative access foundation
 
-The API includes a fail-closed wallet allowlist: set `ADMIN_WALLET_ADDRESS` to the owner's exact World Chain wallet address to enable read-only access to `GET /api/admin/overview`. If the variable is absent or malformed, no wallet receives administrator access. The endpoint reports the current server-side staking configuration and explicitly states that real tokens are disabled. Administrative mutations are intentionally blocked until an independent second factor is configured and verified; the browser cannot set staking rates, lock periods, or issuance limits. Do not put the production administrator address in the repository.
+The API includes a fail-closed wallet allowlist: set `ADMIN_WALLET_ADDRESS` to the owner's exact World Chain wallet address to enable read-only access to `GET /api/admin/overview`. If the variable is absent or malformed, no wallet receives administrator access. The endpoint reports the current server-side staking configuration and explicitly states that real tokens are disabled. Administrative mutations are intentionally blocked in this stage. An independent RFC 6238 authenticator-app factor can be configured with `ADMIN_TOTP_SECRET`; `POST /api/admin/verify-second-factor` validates six-digit time-based codes and stores the last accepted time-step in PostgreSQL to reject replay. Configure `ADMIN_WALLET_ADDRESS` and `ADMIN_TOTP_SECRET` only as hosting-provider secrets; never commit either value. The endpoint currently verifies the factor but does not grant mutation permissions yet. The browser cannot set staking rates, lock periods, or issuance limits.
 
 ## Local development
 
