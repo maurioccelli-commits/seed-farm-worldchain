@@ -52,19 +52,15 @@ test("development repository persists staking principal and claimed rewards", as
 });
 
 
-test("development repository persists inventory and market sales", async () => {
+test("development repository keeps harvested stock and blocks sales until dynamic pricing is approved", async () => {
   const ownerId = "repository-market-player";
   const start = 1_000_000;
   await farmRepository.applyAction(ownerId, "plant", 1, start, "tomato");
   const harvested = await farmRepository.applyAction(ownerId, "harvest", 1, start + 3_600_000, "tomato");
   assert.equal(harvested.balances.FRUIT, 0);
   assert.equal(harvested.inventory[0].quantity, 1);
-  assert.equal(harvested.transactions.at(-1).type, "harvest");
-  const sale = await farmRepository.sellInventory(ownerId, "tomato", 1);
-  assert.equal(sale.balances.FRUIT, 8);
-  assert.equal(sale.inventory.length, 0);
-  assert.equal(sale.transactions.at(-1).type, "sale");
+  assert.throws(() => farmRepository.sellInventory(ownerId, "tomato", 1), /mercado dinámico todavía no está habilitado/);
   const reloaded = await farmRepository.getFarm(ownerId);
-  assert.equal(reloaded.balances.FRUIT, 8);
-  assert.equal(reloaded.inventory.length, 0);
+  assert.equal(reloaded.balances.FRUIT, 0);
+  assert.equal(reloaded.inventory.length, 1);
 });
