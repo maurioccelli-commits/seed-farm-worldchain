@@ -118,3 +118,13 @@ La ficha de semilla puede previsualizar Unit Weight y Est. Harvest Weight. Ejemp
 La fórmula queda confirmada, pero faltan decisiones técnicas y económicas: tamaño/financiación/reposición del fondo, alcance del mercado (global o por cultivo), unidad y precisión del peso, redondeo y tratamiento de ventas simultáneas. El servidor debe ejecutar el cálculo y la actualización de inventario/fondo en una transacción atómica, con bloqueo para evitar doble asignación. Cada operación debe auditar peso vendido, peso total usado, fondo usado y FRUIT asignado. Cosechar aumenta inventario y peso de mercado, pero no acredita FRUIT; la asignación ocurre al vender.
 
 Hasta resolver los parámetros pendientes y probar concurrencia y redondeo, el endpoint de venta permanece deshabilitado.
+
+
+## Decisiones confirmadas sobre el fondo y el peso al vender
+
+- Existe **un único fondo FRUIT compartido por todos los cultivos**; no hay fondos separados por cultivo.
+- El fondo disponible tendrá una **cantidad diaria limitada**. La cantidad exacta y el mecanismo de recarga diaria quedan pendientes de definir.
+- El producto vendido deja de contar en `currentMarketWeight` inmediatamente después de calcular su recompensa. Para cada venta, el denominador incluye el peso de todo el producto cosechado que permanece en inventarios justo antes de esa venta, incluido el producto que se está vendiendo.
+- En una misma transacción atómica, el servidor captura el peso total previo y el fondo disponible, calcula `fruitReward`, descuenta esa recompensa del fondo, elimina el producto vendido del inventario y resta `soldWeight` del peso de mercado. Así el lote participa en su propia liquidación, pero no permanece en el denominador de ventas posteriores.
+- Las ventas concurrentes deben serializarse o bloquear el estado compartido del mercado para que ninguna use un denominador o fondo obsoleto y no se asigne dos veces la misma reserva.
+- Si el fondo diario se agota, no se puede acreditar una recompensa superior al saldo restante. La política para ventas sin fondo disponible (bloquear venta, permitir retirar el producto sin recompensa o esperar a la recarga) todavía debe definirse antes de activar ventas.
