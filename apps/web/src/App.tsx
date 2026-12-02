@@ -48,6 +48,7 @@ export default function App() {
   const [adminMfaVerified, setAdminMfaVerified] = useState(false);
   const [adminEconomy, setAdminEconomy] = useState<AdminEconomy | null>(null);
   const [adminGameConfig, setAdminGameConfig] = useState<GameConfig | null>(null);
+  const [adminGameAudit, setAdminGameAudit] = useState<Array<{ actorWallet: string; action: string; createdAt: string }> | null>(null);
   const [adminEnabled, setAdminEnabled] = useState(false);
   const [adminRate, setAdminRate] = useState("0");
   const [adminLock, setAdminLock] = useState("0");
@@ -62,12 +63,13 @@ export default function App() {
       const [overview, economy, game] = await Promise.all([
         request<{ security: { secondFactorConfigured: boolean } }>("/api/admin/overview"),
         request<AdminEconomy>("/api/admin/economy"),
-        request<{ config: GameConfig }>("/api/admin/game-config")
+        request<{ config: GameConfig; audit: Array<{ actorWallet: string; action: string; createdAt: string }> }>("/api/admin/game-config")
       ]);
       setIsAdmin(true);
       setAdminMfaConfigured(overview.security.secondFactorConfigured);
       setAdminEconomy(economy);
       setAdminGameConfig(game.config);
+      setAdminGameAudit(game.audit);
       setAdminEnabled(economy.staking.enabled);
       setAdminRate(String(economy.staking.rewardRateBps));
       setAdminLock(String(economy.staking.lockSeconds));
@@ -77,6 +79,7 @@ export default function App() {
       setAdminMfaVerified(false);
       setAdminEconomy(null);
       setAdminGameConfig(null);
+      setAdminGameAudit(null);
     }
   }, []);
 
@@ -290,6 +293,8 @@ export default function App() {
           </>}
         <h3>Últimos cambios</h3>
         {adminEconomy?.audit.length ? <ul className="admin-audit">{adminEconomy.audit.map((entry, index) => <li key={index}><strong>{entry.action ?? "Configuración actualizada"}</strong><small>{entry.actorWallet.slice(0,6)}…{entry.actorWallet.slice(-4)} · {new Date(entry.createdAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay modificaciones registradas.</p>}
+        <h3>Historial de cultivos y mantenimiento</h3>
+        {adminGameAudit?.length ? <ul className="admin-audit">{adminGameAudit.map((entry, index) => <li key={index}><strong>Configuración de granja actualizada</strong><small>{entry.actorWallet.slice(0,6)}…{entry.actorWallet.slice(-4)} · {new Date(entry.createdAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay cambios de cultivos registrados.</p>}
       </section> :
       tab === "Staking" ? <section className="content placeholder">
         <span className="eyebrow">MONEDA 1 → MONEDA 2</span>
