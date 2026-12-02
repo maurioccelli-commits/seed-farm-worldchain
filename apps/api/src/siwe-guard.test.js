@@ -32,12 +32,10 @@ Expiration Time: ${values.expirationTime}`;
   return { address: values.address, message, signature: "0x" + "1".repeat(130) };
 }
 
-test("accepts a correctly scoped World Chain SIWE payload", async () => {
+test("accepts a correctly scoped World Chain SIWE payload", () => {
   const input = payload();
-  const { parseSiweMessage } = await import("@worldcoin/minikit-js/siwe");
-  console.log("SIWE_PARSED_DEBUG", parseSiweMessage(input.message));
   const parsed = validateSiwePayload(input, nonce, "https://farm.example", now);
-  assert.equal(parsed.chainId, 480);
+  assert.equal(parsed.chain_id, 480);
   assert.equal(parsed.domain, "farm.example");
 });
 
