@@ -160,18 +160,6 @@ export default function App() {
     finally { setBusyPlot(null); }
   }
 
-  async function sellCrop(cropId: string, quantity: number) {
-    setError(""); setNotice(""); setStakingBusy(true);
-    try {
-      const updated = await request<Farm & { proceeds: number; soldQuantity: number }>("/api/farm/inventory/sell", {
-        method: "POST", body: JSON.stringify({ cropId, quantity })
-      });
-      setFarm(updated);
-      setNotice(`Vendiste ${updated.soldQuantity} unidad(es) de ${cropId} y recibiste ${updated.proceeds} de Moneda 3.`);
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo vender la cosecha"); }
-    finally { setStakingBusy(false); }
-  }
-
   async function stakingAction(action: "stake" | "unstake" | "claim") {
     setStakingBusy(true); setError(""); setNotice("");
     try {
