@@ -4,9 +4,10 @@ A new, independent farming mini-app inspired by the gameplay loop described by t
 
 ## Product model
 
-- **SEED**: buy seeds and stake to earn GC.
-- **GC**: buy water, weed trimmers, and pesticide.
-- **FRUIT**: receive proceeds from selling harvested fruit.
+- **Currency 1 (provisional label)**: buy seeds and stake to produce Currency 2.
+- **Currency 2 (provisional label)**: buy water, weed trimmers, and pesticide.
+- **Currency 3 (provisional label)**: receive proceeds from selling harvested fruit.
+- Final currency names and symbols are intentionally undecided.
 
 The three assets are planned as transferable tokens on World Chain. This is a product target, not a claim that token contracts, liquidity, or real-money trading are already deployed.
 
