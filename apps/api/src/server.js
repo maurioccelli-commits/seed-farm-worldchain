@@ -5,6 +5,7 @@ import { ACTION_COSTS, CROPS } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
 import { resolveAppOrigin } from "./origin-config.js";
+import { readCookie } from "./cookie-utils.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -50,15 +51,6 @@ function requireTrustedOrigin(req, res, next) {
   return next();
 }
 
-function readCookie(req, name) {
-  const header = req.headers.cookie || "";
-  for (const item of header.split(";")) {
-    const index = item.indexOf("=");
-    if (index < 0) continue;
-    if (item.slice(0, index).trim() === name) return decodeURIComponent(item.slice(index + 1).trim());
-  }
-  return "";
-}
 
 function setSessionCookie(res, token) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
