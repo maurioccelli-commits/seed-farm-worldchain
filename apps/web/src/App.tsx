@@ -155,7 +155,7 @@ export default function App() {
         method: "POST", body: JSON.stringify({ action, cropId })
       });
       setFarm(updated);
-      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha guardada en tu inventario! Vendela en Mercado para recibir Moneda 3." : "Mantenimiento aplicado.");
+      setNotice(action === "plant" ? "¡Semilla plantada!" : action === "harvest" ? "¡Cosecha guardada en tu inventario! La venta se habilitará cuando aprobemos el mercado dinámico." : "Mantenimiento aplicado.");
     } catch (e) { setError(e instanceof Error ? e.message : "Error inesperado"); }
     finally { setBusyPlot(null); }
   }
