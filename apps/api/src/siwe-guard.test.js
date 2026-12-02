@@ -29,7 +29,7 @@ Version: ${values.version}
 Chain ID: ${values.chainId}
 Nonce: ${values.nonce}
 Issued At: ${values.issuedAt}
-Expiration Time: ${values.expirationTime}`;
+Expiration Time: ${values.expirationTime}${values.notBefore ? `\nNot Before: ${values.notBefore}` : ""}`;
   return { address: values.address, message, signature: "0x" + "1".repeat(130) };
 }
 
