@@ -8,6 +8,8 @@ import { resolveAppOrigin } from "./origin-config.js";
 import { readCookie } from "./cookie-utils.js";
 import { getStakingConfig, snapshotStaking } from "./staking-engine.js";
 import { isAdminWallet } from "./admin-auth.js";
+import { verifyTotp } from "./admin-totp.js";
+import { adminTotpStore } from "./admin-totp-store.js";
 
 const app = express();
 const stakingConfig = getStakingConfig();
@@ -184,6 +186,29 @@ app.post("/api/auth/logout", requireTrustedOrigin, async (req, res) => {
   }
 });
 
+app.post("/api/admin/verify-second-factor", requireTrustedOrigin, requireAdmin, async (req, res) => {
+  const { code } = req.body ?? {};
+  if (!process.env.ADMIN_TOTP_SECRET) {
+    return res.status(503).json({ error: "El segundo factor administrativo todavía no está configurado." });
+  }
+  const matchedStep = verifyTotp(code, process.env.ADMIN_TOTP_SECRET, Date.now());
+  if (matchedStep === null) {
+    return res.status(401).json({ error: "Código de autenticación inválido o vencido." });
+  }
+  try {
+    const accepted = await adminTotpStore.consumeStep(req.user.walletAddress, matchedStep);
+    if (!accepted) return res.status(409).json({ error: "Este código ya fue utilizado. Esperá al siguiente código." });
+    return res.json({
+      verified: true,
+      permissions: "verification-only",
+      note: "Segundo factor validado. Las modificaciones administrativas siguen deshabilitadas en esta etapa."
+    });
+  } catch (error) {
+    console.error("Admin second-factor verification failed:", error);
+    return res.status(503).json({ error: "No se pudo registrar el uso del código." });
+  }
+});
+
 app.get("/api/admin/overview", requireAdmin, (_req, res) => {
   return res.json({
     authorized: true,
@@ -197,7 +222,7 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     adminActionsEnabled: false,
     security: {
       secondFactorRequiredForChanges: true,
-      secondFactorConfigured: false,
+      secondFactorConfigured: Boolean(process.env.ADMIN_TOTP_SECRET),
       note: "Los cambios administrativos permanecerán bloqueados hasta configurar y verificar un segundo factor independiente."
     }
   });
@@ -266,6 +291,7 @@ async function start() {
   }
   await farmRepository.initialize();
   await authStore.initialize();
+  await adminTotpStore.initialize();
   app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
 }
 start().catch(error => {
