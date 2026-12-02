@@ -6,10 +6,13 @@ export const CROPS = {
 export const ACTION_COSTS = { water: 2, weed: 3, pesticide: 4 };
 const PLOT_COUNT = 4;
 
-export function createFarm(ownerId) {
+export function createFarm(ownerId, startingBalances = { SEED: 100, GC: 100, FRUIT: 0 }) {
   if (!ownerId) throw new Error("ownerId is required");
+  if (!startingBalances || ["SEED", "GC", "FRUIT"].some(key => !Number.isFinite(startingBalances[key]) || startingBalances[key] < 0)) {
+    throw new Error("Starting balances must be finite non-negative numbers");
+  }
   return {
-    ownerId, balances: { SEED: 100, GC: 100, FRUIT: 0 },
+    ownerId, balances: { SEED: startingBalances.SEED, GC: startingBalances.GC, FRUIT: startingBalances.FRUIT },
     staking: { principal: 0, accruedRewards: 0, stakedAt: null, lastAccruedAt: null, unlockAt: null },
     plots: Array.from({ length: PLOT_COUNT }, (_, index) => ({
       id: index + 1, cropId: null, plantedAt: null, watered: false,
