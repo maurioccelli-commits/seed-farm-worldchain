@@ -15,9 +15,10 @@ The three assets are planned as transferable tokens on World Chain. This is a pr
 - React + Vite client with farm, plot, balance, and crop-action screens.
 - Node.js API with server-authoritative crop timers and farm actions.
 - PostgreSQL persistence using JSONB farm state and transaction-level row locking.
-- Automatic creation of the initial `farms` table at API startup; schema also documented in `apps/api/migrations/001_initial.sql`.
+- Automatic creation of the `farms`, `auth_nonces`, and `auth_sessions` tables at API startup; SQL schemas are also documented in `apps/api/migrations/`.
 - Development-only in-memory storage when `DATABASE_URL` is absent.
 - Production startup refuses to run without `DATABASE_URL`.
+- Shared PostgreSQL connection pool plus one-time nonce and hashed-session storage primitives are implemented and unit-tested. The public SIWE verification endpoints and session middleware are still pending; production gameplay remains blocked.
 - World App detection is only a UI hint; wallet authentication (MiniKit `walletAuth` / SIWE) is not yet implemented. World ID verification is a separate, optional identity layer.
 - All crop prices, growth times, starting balances, and rewards are temporary test values, not final economy rules.
 - No real tokens, staking contracts, DEX liquidity, or live trading are enabled.
@@ -43,7 +44,7 @@ The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:30
 
 Set `DATABASE_URL` on the API service to the private/internal connection string supplied by the hosting provider. Set `PGSSL=true` only if that provider requires TLS. Optional pool size: `PG_POOL_MAX` (default 10). For a separately hosted frontend, set `CORS_ORIGIN` to its exact HTTPS origin (comma-separated if there are multiple). The API rejects origins not on that allowlist. For a same-origin reverse proxy, `CORS_ORIGIN` can remain empty.
 
-Do not commit database credentials. The API automatically creates the initial table on startup. In production, missing `DATABASE_URL` is a fatal configuration error rather than silently falling back to volatile storage.
+Do not commit database credentials. The API automatically creates the farm and authentication primitive tables on startup. In production, missing `DATABASE_URL` is a fatal configuration error rather than silently falling back to volatile storage.
 
 ## Deployment notes
 
