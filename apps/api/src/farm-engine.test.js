@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyFarmAction, createFarm, snapshotFarm } from "./farm-engine.js";
+import { applyFarmAction, createFarm, snapshotFarm, sellInventory } from "./farm-engine.js";
 
 test("new farm starts with four empty plots and demo balances", () => {
   const farm = createFarm("tester");
@@ -22,7 +22,10 @@ test("crop progress and harvest are calculated from server time", () => {
   assert.equal(snapshotFarm(farm, plantedAt + 1_800_000).plots[0].progress, 50);
   assert.throws(() => applyFarmAction(farm, "harvest", 1, plantedAt + 1_800_000), /not ready/);
   applyFarmAction(farm, "harvest", 1, plantedAt + 3_600_000);
-  assert.equal(farm.balances.FRUIT, 8);
+  assert.equal(farm.balances.FRUIT, 0);
+  assert.equal(farm.inventory.length, 1);
+  assert.equal(farm.inventory[0].quantity, 1);
+  assert.equal(farm.inventory[0].saleReward, 8);
   assert.equal(farm.plots[0].cropId, null);
 });
 
@@ -60,7 +63,8 @@ test("planting snapshots crop terms so later config changes do not alter a growi
   assert.equal(snapshotFarm(farm, 1_120_000).plots[0].ready, true);
   assert.throws(() => applyFarmAction(createFarm("other"), "plant", 1, 1_000_000, "tomato", changedConfig), /Unknown or disabled/);
   applyFarmAction(farm, "harvest", 1, 1_120_000, "tomato", changedConfig);
-  assert.equal(farm.balances.FRUIT, 19);
+  assert.equal(farm.balances.FRUIT, 0);
+  assert.equal(farm.inventory[0].saleReward, 19);
 });
 
 
@@ -73,4 +77,38 @@ test("maintenance actions use the current server-managed cost table", () => {
   applyFarmAction(farm, "plant", 1, 1_000_000, "tomato", config);
   applyFarmAction(farm, "water", 1, 1_000_001, "tomato", config);
   assert.equal(farm.balances.GC, 89);
+});
+
+
+test("selling harvested crops credits Currency 3 and reduces inventory", () => {
+  const farm = createFarm("seller");
+  const start = 1_000_000;
+  applyFarmAction(farm, "plant", 1, start, "tomato");
+  applyFarmAction(farm, "harvest", 1, start + 3_600_000);
+  const sale = sellInventory(farm, "tomato", 1);
+  assert.equal(sale.proceeds, 8);
+  assert.equal(farm.balances.FRUIT, 8);
+  assert.equal(farm.inventory.length, 0);
+});
+
+test("inventory sales consume oldest lots first and preserve each lot's sale price", () => {
+  const farm = createFarm("seller");
+  farm.inventory = [
+    { cropId: "tomato", cropName: "Tomate", quantity: 2, saleReward: 8, harvestedAt: "2026-01-01T00:00:00.000Z" },
+    { cropId: "tomato", cropName: "Tomate premium", quantity: 3, saleReward: 12, harvestedAt: "2026-01-02T00:00:00.000Z" }
+  ];
+  const sale = sellInventory(farm, "tomato", 3);
+  assert.equal(sale.proceeds, 28);
+  assert.equal(farm.balances.FRUIT, 28);
+  assert.equal(farm.inventory.length, 1);
+  assert.equal(farm.inventory[0].quantity, 2);
+  assert.equal(farm.inventory[0].saleReward, 12);
+});
+
+test("inventory sale rejects overselling without changing balances or stock", () => {
+  const farm = createFarm("seller");
+  farm.inventory = [{ cropId: "wheat", cropName: "Trigo", quantity: 1, saleReward: 5, harvestedAt: "2026-01-01T00:00:00.000Z" }];
+  assert.throws(() => sellInventory(farm, "wheat", 2), /Insufficient inventory/);
+  assert.equal(farm.balances.FRUIT, 0);
+  assert.equal(farm.inventory[0].quantity, 1);
 });
