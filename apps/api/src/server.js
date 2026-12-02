@@ -222,8 +222,8 @@ app.post("/api/admin/verify-second-factor", requireTrustedOrigin, requireAdmin, 
     if (!accepted) return res.status(409).json({ error: "Este código ya fue utilizado. Esperá al siguiente código." });
     return res.json({
       verified: true,
-      permissions: "verification-only",
-      note: "Segundo factor validado. Las modificaciones administrativas siguen deshabilitadas en esta etapa."
+      permissions: "staking-settings-for-five-minutes",
+      note: "Segundo factor validado para esta sesión. Los cambios permitidos quedan registrados en auditoría."
     });
   } catch (error) {
     console.error("Admin second-factor verification failed:", error);
