@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { pool } from "./db.js";
+import { pool } from "./db.js";
 
 const hashToken = value => createHash("sha256").update(value).digest("hex");
 const makeToken = () => randomBytes(32).toString("base64url");
@@ -103,6 +104,4 @@ export function createAuthStore({ pool = null, now = () => Date.now() } = {}) {
   return pool ? new PostgresAuthStore(pool) : new MemoryAuthStore(now);
 }
 
-export const authStore = createAuthStore({
-  pool: process.env.DATABASE_URL ? (await import("./db.js")).pool : null
-});
+export const authStore = createAuthStore({ pool });
