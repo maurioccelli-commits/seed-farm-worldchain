@@ -3,6 +3,10 @@ import { pool } from "./db.js";
 
 const hashToken = value => createHash("sha256").update(value).digest("hex");
 const makeToken = () => randomBytes(32).toString("base64url");
+const normalizeWalletAddress = value => {
+  if (typeof value !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(value)) throw new Error("Invalid wallet address");
+  return value.toLowerCase();
+};
 
 class MemoryAuthStore {
   mode = "memory-development-only";
@@ -22,9 +26,11 @@ class MemoryAuthStore {
     return Number.isFinite(expiresAt) && expiresAt > this.now();
   }
   async createSession(walletAddress, ttlMs = 7 * 24 * 60 * 60 * 1000) {
+    const normalizedAddress = normalizeWalletAddress(walletAddress);
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > 30 * 24 * 60 * 60 * 1000) throw new Error("Invalid session lifetime");
     const token = makeToken();
     this.#sessions.set(hashToken(token), {
-      walletAddress: walletAddress.toLowerCase(),
+      walletAddress: normalizedAddress,
       expiresAt: this.now() + ttlMs
     });
     return token;
@@ -79,10 +85,12 @@ class PostgresAuthStore {
     return result.rowCount === 1;
   }
   async createSession(walletAddress, ttlMs = 7 * 24 * 60 * 60 * 1000) {
+    const normalizedAddress = normalizeWalletAddress(walletAddress);
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > 30 * 24 * 60 * 60 * 1000) throw new Error("Invalid session lifetime");
     const token = makeToken();
     await this.pool.query(
       "INSERT INTO auth_sessions (session_hash, wallet_address, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 millisecond'))",
-      [hashToken(token), walletAddress.toLowerCase(), ttlMs]
+      [hashToken(token), normalizedAddress, ttlMs]
     );
     return token;
   }
