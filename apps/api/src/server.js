@@ -4,12 +4,13 @@ import { validateSiwePayload } from "./siwe-guard.js";
 import { ACTION_COSTS, CROPS } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
+import { resolveAppOrigin } from "./origin-config.js";
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
-const appOrigin = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).origin : "";
+const appOrigin = resolveAppOrigin(process.env.APP_ORIGIN, { production: process.env.NODE_ENV === "production" });
 const allowedOrigins = new Set(
   [...(process.env.CORS_ORIGIN || "").split(","), appOrigin]
     .map(value => value.trim()).filter(Boolean)
