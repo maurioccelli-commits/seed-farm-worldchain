@@ -6,8 +6,8 @@ type Plot = {
   progress?: number; ready?: boolean; remainingSeconds?: number;
   watered: boolean; weeded: boolean; pestTreated: boolean;
 };
-type InventoryLot = { cropId: string; cropName: string; quantity: number; saleReward: number; harvestedAt: string };
-type FarmTransaction = { type: "harvest" | "sale"; cropId: string; cropName?: string; quantity: number; unitSaleValue?: number; proceeds?: number; occurredAt: string };
+type InventoryLot = { cropId: string; cropName: string; quantity: number; harvestedAt: string };
+type FarmTransaction = { type: "harvest" | "sale"; cropId: string; cropName?: string; quantity: number; proceeds?: number; occurredAt: string };
 type Farm = {
   ownerId: string;
   balances: { SEED: number; GC: number; FRUIT: number };
@@ -250,12 +250,11 @@ export default function App() {
     } finally { setAdminBusy(false); }
   }
   const inventoryByCrop = (farm?.inventory ?? []).reduce((groups, lot) => {
-    const current = groups[lot.cropId] ?? { cropName: lot.cropName, quantity: 0, saleValue: 0 };
+    const current = groups[lot.cropId] ?? { cropName: lot.cropName, quantity: 0 };
     current.quantity += lot.quantity;
-    current.saleValue += lot.quantity * lot.saleReward;
     groups[lot.cropId] = current;
     return groups;
-  }, {} as Record<string, { cropName: string; quantity: number; saleValue: number }>);
+  }, {} as Record<string, { cropName: string; quantity: number }>);
 
   return <main className="shell">
     <header className="topbar">
@@ -306,7 +305,6 @@ export default function App() {
               <div className="admin-fields-grid">
                 <label className="admin-field">Costo de semilla<input type="number" min="0" max="1000000" step="1" value={crop.seedCost} onChange={event => updateCrop(index, { seedCost: Number(event.target.value) })} /></label>
                 <label className="admin-field">Crecimiento (segundos)<input type="number" min="60" max="1000000" step="1" value={crop.growSeconds} onChange={event => updateCrop(index, { growSeconds: Number(event.target.value) })} /></label>
-                <label className="admin-field">Moneda 3 por unidad vendida<input type="number" min="0" max="1000000" step="1" value={crop.fruitReward} onChange={event => updateCrop(index, { fruitReward: Number(event.target.value) })} /></label>
               </div>
             </div>)}
             <h3>Costos de mantenimiento · Moneda 2</h3>
@@ -338,14 +336,14 @@ export default function App() {
       tab === "Mercado" ? <section className="content placeholder">
         <span className="eyebrow">VENTA DE PRODUCCIÓN</span>
         <h2>Mercado de cosechas</h2>
-        <p>Las cosechas se guardan primero en tu inventario. Al venderlas recibís Moneda 3. El valor por unidad es provisional y queda fijado al momento de cosechar.</p>
+        <p>Las cosechas se guardan en tu inventario. Su precio no será fijo: se calculará con una regla diaria de oferta y demanda que todavía estamos diseñando.</p>
         {Object.keys(inventoryByCrop).length ? <div className="inventory-list">
           {Object.entries(inventoryByCrop).map(([cropId, item]) => <article className="plot" key={cropId}>
-            <div className="plot-info"><div><strong>{item.cropName}</strong><span>{item.quantity} unidad(es) disponibles</span></div><b>{item.saleValue} Moneda 3</b></div>
-            <button className="primary" disabled={stakingBusy} onClick={() => sellCrop(cropId, item.quantity)}>Vender toda la cosecha</button>
+            <div className="plot-info"><div><strong>{item.cropName}</strong><span>{item.quantity} unidad(es) en inventario</span></div><b>Precio diario variable</b></div>
           </article>)}
         </div> : <p className="note">Todavía no tenés cosechas para vender. Cuando una parcela esté lista, cosechala y aparecerá aquí.</p>}
         <p className="note">Moneda 3 disponible: {farm?.balances.FRUIT.toFixed(2) ?? "—"}</p>
+        <p className="note">La venta está temporalmente deshabilitada hasta aprobar la fórmula del mercado. No se asigna ningún precio fijo ni se acredita Moneda 3 al cosechar.</p>
         <h3>Historial de cosechas y ventas</h3>
         {farm?.transactions?.length ? <ul className="admin-audit">{farm.transactions.slice(-12).reverse().map((entry, index) => <li key={`${entry.occurredAt}-${index}`}><strong>{entry.type === "harvest" ? `Cosecha: ${entry.cropName ?? entry.cropId}` : `Venta: ${entry.cropName ?? entry.cropId}`}</strong><small>{entry.quantity} unidad(es) · {entry.type === "sale" ? `+${entry.proceeds ?? 0} Moneda 3` : `${entry.unitSaleValue ?? 0} Moneda 3 por unidad al vender`} · {new Date(entry.occurredAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay movimientos registrados.</p>}
       </section> :
