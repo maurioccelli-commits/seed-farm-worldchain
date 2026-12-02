@@ -235,11 +235,11 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     },
     currencies: ["Moneda 1", "Moneda 2", "Moneda 3"],
     realTokensEnabled: false,
-    adminActionsEnabled: false,
+    adminActionsEnabled: Boolean(process.env.ADMIN_WALLET_ADDRESS && process.env.ADMIN_TOTP_SECRET),
     security: {
       secondFactorRequiredForChanges: true,
       secondFactorConfigured: Boolean(process.env.ADMIN_TOTP_SECRET),
-      note: "Los cambios administrativos permanecerán bloqueados hasta configurar y verificar un segundo factor independiente."
+      note: "Las modificaciones requieren wallet autorizada y segundo factor temporal vinculado a esta sesión."
     }
   });
 });
