@@ -6,8 +6,10 @@ import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
 import { resolveAppOrigin } from "./origin-config.js";
 import { readCookie } from "./cookie-utils.js";
+import { getStakingConfig, snapshotStaking } from "./staking-engine.js";
 
 const app = express();
+const stakingConfig = getStakingConfig();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
@@ -100,7 +102,8 @@ app.get("/health", async (_req, res) => {
   try {
     await farmRepository.ping();
     res.json({ status: "ok", service: "seed-farm-api", version: "0.4.0",
-      stage: "wallet-auth-integration", persistence: farmRepository.mode, realTokensEnabled: false });
+      stage: "staking-engine", persistence: farmRepository.mode, realTokensEnabled: false,
+      stakingEnabled: stakingConfig.enabled });
   } catch {
     res.status(503).json({ status: "degraded", service: "seed-farm-api",
       persistence: farmRepository.mode, realTokensEnabled: false });
@@ -168,6 +171,39 @@ app.post("/api/auth/logout", requireTrustedOrigin, async (req, res) => {
   } catch (error) {
     console.error("Logout failed:", error);
     return res.status(503).json({ error: "No se pudo cerrar la sesión" });
+  }
+});
+
+app.get("/api/staking", requireAuth, async (req, res) => {
+  try {
+    const farm = await farmRepository.getFarm(req.user.ownerId);
+    return res.json({
+      ...snapshotStaking(farm, Date.now(), stakingConfig),
+      currency1Balance: farm.balances.SEED,
+      currency2Balance: farm.balances.GC,
+      realTokensEnabled: false
+    });
+  } catch (error) {
+    console.error("Staking read failed:", error);
+    return res.status(503).json({ error: "No se pudo cargar el staking" });
+  }
+});
+
+app.post("/api/staking/actions", requireTrustedOrigin, requireAuth, async (req, res) => {
+  const { action, amount } = req.body ?? {};
+  if (!["stake", "unstake", "claim"].includes(action)) {
+    return res.status(400).json({ error: "Acción de staking inválida" });
+  }
+  if (action === "stake" && (!Number.isSafeInteger(amount) || amount <= 0)) {
+    return res.status(400).json({ error: "La cantidad debe ser un entero positivo" });
+  }
+  try {
+    return res.json(await farmRepository.applyStakingAction(
+      req.user.ownerId, action, amount, Date.now(), stakingConfig
+    ));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return res.status(400).json({ error: message });
   }
 });
 
