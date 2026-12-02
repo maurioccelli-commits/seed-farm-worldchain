@@ -346,13 +346,7 @@ app.post("/api/farm/inventory/sell", requireTrustedOrigin, requireAuth, async (r
       !Number.isSafeInteger(quantity) || quantity <= 0) {
     return res.status(400).json({ error: "Cultivo o cantidad inválidos" });
   }
-  try {
-    const sale = await farmRepository.sellInventory(req.user.ownerId, cropId, quantity, Date.now());
-    return res.json(sale);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return res.status(400).json({ error: message });
-  }
+  return res.status(503).json({ error: "El mercado dinámico todavía no está habilitado: falta aprobar la fórmula diaria de oferta y demanda." });
 });
 
 app.post("/api/farm/plots/:plotId/actions", requireTrustedOrigin, requireAuth, async (req, res) => {
