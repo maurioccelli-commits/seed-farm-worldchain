@@ -53,12 +53,12 @@ test("rejects invalid configured starting balances", () => {
 test("planting snapshots crop terms so later config changes do not alter a growing crop", () => {
   const farm = createFarm("tester");
   const config = {
-    crops: [{ id: "tomato", name: "Tomate especial", seedCost: 5, growSeconds: 120, fruitReward: 19, enabled: true }],
+    crops: [{ id: "tomato", name: "Tomate especial", seedCost: 5, growSeconds: 120, enabled: true }],
     actionCosts: { water: 2, weed: 3, pesticide: 4 }
   };
   applyFarmAction(farm, "plant", 1, 1_000_000, "tomato", config);
   const changedConfig = {
-    crops: [{ id: "tomato", name: "Tomate", seedCost: 50, growSeconds: 3600, fruitReward: 1, enabled: false }],
+    crops: [{ id: "tomato", name: "Tomate", seedCost: 50, growSeconds: 3600, enabled: false }],
     actionCosts: { water: 2, weed: 3, pesticide: 4 }
   };
   assert.equal(snapshotFarm(farm, 1_120_000).plots[0].ready, true);
@@ -72,7 +72,7 @@ test("planting snapshots crop terms so later config changes do not alter a growi
 test("maintenance actions use the current server-managed cost table", () => {
   const farm = createFarm("tester");
   const config = {
-    crops: [{ id: "tomato", name: "Tomate", seedCost: 5, growSeconds: 3600, fruitReward: 8, enabled: true }],
+    crops: [{ id: "tomato", name: "Tomate", seedCost: 5, growSeconds: 3600, enabled: true }],
     actionCosts: { water: 11, weed: 13, pesticide: 17 }
   };
   applyFarmAction(farm, "plant", 1, 1_000_000, "tomato", config);
