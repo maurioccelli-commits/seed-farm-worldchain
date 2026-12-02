@@ -340,6 +340,21 @@ app.get("/api/farm", requireAuth, async (req, res) => {
   }
 });
 
+app.post("/api/farm/inventory/sell", requireTrustedOrigin, requireAuth, async (req, res) => {
+  const { cropId, quantity } = req.body ?? {};
+  if (typeof cropId !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(cropId) ||
+      !Number.isSafeInteger(quantity) || quantity <= 0) {
+    return res.status(400).json({ error: "Cultivo o cantidad inválidos" });
+  }
+  try {
+    const sale = await farmRepository.sellInventory(req.user.ownerId, cropId, quantity);
+    return res.json(sale);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return res.status(400).json({ error: message });
+  }
+});
+
 app.post("/api/farm/plots/:plotId/actions", requireTrustedOrigin, requireAuth, async (req, res) => {
   const { plotId } = req.params;
   const { action, cropId } = req.body ?? {};
