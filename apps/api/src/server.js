@@ -1,4 +1,5 @@
 import express from "express";
+import { verifySiweMessage, parseSiweMessage } from "@worldcoin/minikit-js/siwe";
 import { ACTION_COSTS, CROPS } from "./farm-engine.js";
 import { farmRepository } from "./farm-repository.js";
 import { authStore } from "./auth-store.js";
@@ -7,9 +8,18 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 
+const appOrigin = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).origin : "";
 const allowedOrigins = new Set(
-  (process.env.CORS_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean)
+  [...(process.env.CORS_ORIGIN || "").split(","), appOrigin]
+    .map(value => value.trim()).filter(Boolean)
 );
+const cookieName = "seed_farm_session";
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || "Lax").toLowerCase();
+if (!["lax", "strict", "none"].includes(cookieSameSite)) throw new Error("COOKIE_SAME_SITE must be Lax, Strict or None");
+if (cookieSameSite === "none" && process.env.NODE_ENV === "production" && !appOrigin) {
+  throw new Error("APP_ORIGIN is required when COOKIE_SAME_SITE=None");
+}
+
 app.use((req, res, next) => {
   const origin = req.get("origin");
   if (origin && allowedOrigins.size && !allowedOrigins.has(origin)) {
@@ -17,6 +27,7 @@ app.use((req, res, next) => {
   }
   if (origin && allowedOrigins.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -25,11 +36,64 @@ app.use((req, res, next) => {
   return next();
 });
 
+function requireTrustedOrigin(req, res, next) {
+  const origin = req.get("origin");
+  if (process.env.NODE_ENV === "production" && (!origin || !allowedOrigins.has(origin))) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  if (origin && allowedOrigins.size && !allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  return next();
+}
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || "";
+  for (const item of header.split(";")) {
+    const index = item.indexOf("=");
+    if (index < 0) continue;
+    if (item.slice(0, index).trim() === name) return decodeURIComponent(item.slice(index + 1).trim());
+  }
+  return "";
+}
+
+function setSessionCookie(res, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
+  res.setHeader("Set-Cookie", `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=604800${secure}`);
+}
+
+function clearSessionCookie(res) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
+  res.setHeader("Set-Cookie", `${cookieName}=; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=0${secure}`);
+}
+
+async function requireAuth(req, res, next) {
+  try {
+    const token = readCookie(req, cookieName);
+    const session = token ? await authStore.getSession(token) : null;
+    if (session) {
+      req.user = { walletAddress: session.walletAddress, ownerId: session.walletAddress };
+      req.sessionToken = token;
+      return next();
+    }
+    if (process.env.NODE_ENV !== "production") {
+      req.user = { walletAddress: null, ownerId: "demo-player", demo: true };
+      return next();
+    }
+    return res.status(401).json({ error: "Iniciá sesión con World App para acceder a tu granja." });
+  } catch (error) {
+    console.error("Session lookup failed:", error);
+    return res.status(503).json({ error: "No se pudo validar la sesión" });
+  }
+}
+
 app.get("/health", async (_req, res) => {
   try {
     await farmRepository.ping();
-    res.json({ status: "ok", service: "seed-farm-api", version: "0.3.0",
-      stage: "gameplay-prototype", persistence: farmRepository.mode, realTokensEnabled: false });
+    res.json({ status: "ok", service: "seed-farm-api", version: "0.4.0",
+      stage: "wallet-auth-integration", persistence: farmRepository.mode, realTokensEnabled: false });
   } catch {
     res.status(503).json({ status: "degraded", service: "seed-farm-api",
       persistence: farmRepository.mode, realTokensEnabled: false });
@@ -41,24 +105,86 @@ app.get("/api/game/config", (_req, res) => {
     note: "Valores temporales de prueba; no son tasas ni reglas económicas finales." });
 });
 
-app.get("/api/farm/:ownerId", requirePrototypeAccess, async (req, res) => {
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(req.params.ownerId))
-    return res.status(400).json({ error: "Invalid ownerId" });
+app.get("/api/auth/nonce", async (_req, res) => {
   try {
-    return res.json(await farmRepository.getFarm(req.params.ownerId));
+    const nonce = await authStore.issueNonce();
+    return res.json({ nonce });
+  } catch (error) {
+    console.error("Nonce creation failed:", error);
+    return res.status(503).json({ error: "No se pudo iniciar la autenticación" });
+  }
+});
+
+app.post("/api/auth/verify", requireTrustedOrigin, async (req, res) => {
+  const { payload, nonce } = req.body ?? {};
+  if (!payload || typeof payload !== "object" || typeof payload.message !== "string" ||
+      typeof payload.signature !== "string" || typeof payload.address !== "string" ||
+      typeof nonce !== "string" || !/^[a-zA-Z0-9]{8,128}$/.test(nonce)) {
+    return res.status(400).json({ error: "Payload SIWE incompleto o inválido" });
+  }
+  if (!appOrigin) return res.status(503).json({ error: "APP_ORIGIN debe configurarse antes de habilitar wallet login" });
+
+  try {
+    const parsed = parseSiweMessage(payload.message);
+    const expiry = parsed?.expirationTime ? Date.parse(parsed.expirationTime) : NaN;
+    const issuedAt = parsed?.issuedAt ? Date.parse(parsed.issuedAt) : NaN;
+    const expectedHost = new URL(appOrigin).host;
+    if (!parsed || parsed.address?.toLowerCase() !== payload.address.toLowerCase() ||
+        parsed.domain !== expectedHost || parsed.uri !== appOrigin ||
+        Number(parsed.chainId) !== 480 || parsed.nonce !== nonce ||
+        !Number.isFinite(expiry) || expiry <= Date.now() ||
+        !Number.isFinite(issuedAt) || issuedAt > Date.now() + 60_000 ||
+        issuedAt < Date.now() - 10 * 60_000) {
+      return res.status(400).json({ error: "El mensaje SIWE no coincide con el dominio, red, nonce o vigencia esperados." });
+    }
+
+    const verification = await verifySiweMessage(payload, nonce, "Sign in to Seed Farm");
+    if (!verification?.isValid || verification.siweMessageData?.address?.toLowerCase() !== payload.address.toLowerCase()) {
+      return res.status(401).json({ error: "La firma de la wallet no pudo verificarse." });
+    }
+    const consumed = await authStore.consumeNonce(nonce);
+    if (!consumed) return res.status(401).json({ error: "El nonce ya fue usado o venció. Volvé a intentar." });
+
+    const token = await authStore.createSession(payload.address);
+    setSessionCookie(res, token);
+    return res.json({ authenticated: true, walletAddress: payload.address.toLowerCase() });
+  } catch (error) {
+    console.error("SIWE verification failed:", error);
+    return res.status(401).json({ error: "No se pudo verificar el inicio de sesión." });
+  }
+});
+
+app.get("/api/auth/me", requireAuth, (req, res) => {
+  res.json({ authenticated: !req.user.demo, demo: Boolean(req.user.demo), walletAddress: req.user.walletAddress });
+});
+
+app.post("/api/auth/logout", requireTrustedOrigin, async (req, res) => {
+  try {
+    const token = readCookie(req, cookieName);
+    if (token) await authStore.deleteSession(token);
+    clearSessionCookie(res);
+    return res.json({ authenticated: false });
+  } catch (error) {
+    console.error("Logout failed:", error);
+    return res.status(503).json({ error: "No se pudo cerrar la sesión" });
+  }
+});
+
+app.get("/api/farm", requireAuth, async (req, res) => {
+  try {
+    return res.json(await farmRepository.getFarm(req.user.ownerId));
   } catch (error) {
     console.error("Farm read failed:", error);
     return res.status(503).json({ error: "No se pudo cargar la granja" });
   }
 });
 
-app.post("/api/farm/:ownerId/plots/:plotId/actions", requirePrototypeAccess, async (req, res) => {
-  const { ownerId, plotId } = req.params;
+app.post("/api/farm/plots/:plotId/actions", requireTrustedOrigin, requireAuth, async (req, res) => {
+  const { plotId } = req.params;
   const { action, cropId } = req.body ?? {};
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(ownerId))
-    return res.status(400).json({ error: "Invalid ownerId" });
+  if (!/^[1-9][0-9]?$/.test(plotId)) return res.status(400).json({ error: "Parcela inválida" });
   try {
-    return res.json(await farmRepository.applyAction(ownerId, action, plotId, Date.now(), cropId || "tomato"));
+    return res.json(await farmRepository.applyAction(req.user.ownerId, action, plotId, Date.now(), cropId || "tomato"));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     if (["Plot not found", "Unknown crop"].includes(message)) return res.status(404).json({ error: message });
@@ -67,15 +193,11 @@ app.post("/api/farm/:ownerId/plots/:plotId/actions", requirePrototypeAccess, asy
   }
 });
 
-function requirePrototypeAccess(_req, res, next) {
-  if (process.env.NODE_ENV === "production") {
-    return res.status(503).json({ error: "La autenticación de wallet (SIWE) aún no está habilitada. Acceso de juego bloqueado hasta verificar la firma y crear una sesión segura." });
-  }
-  return next();
-}
-
 const port = Number(process.env.PORT || 3001);
 async function start() {
+  if (process.env.NODE_ENV === "production" && !appOrigin) {
+    throw new Error("APP_ORIGIN is required in production to validate SIWE domains");
+  }
   await farmRepository.initialize();
   await authStore.initialize();
   app.listen(port, "0.0.0.0", () => console.log(`Seed Farm API listening on ${port} (persistence: ${farmRepository.mode})`));
