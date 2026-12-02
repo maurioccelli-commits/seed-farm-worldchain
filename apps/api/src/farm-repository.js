@@ -1,5 +1,5 @@
 import { pool } from "./db.js";
-import { createFarm, applyFarmAction, snapshotFarm } from "./farm-engine.js";
+import { createFarm, applyFarmAction, snapshotFarm, sellInventory } from "./farm-engine.js";
 import { applyStakingAction } from "./staking-engine.js";
 
 class MemoryFarmRepository {
@@ -18,6 +18,14 @@ class MemoryFarmRepository {
     const updated = applyFarmAction(farm, action, plotId, now, cropId, gameConfig);
     this.#farms.set(ownerId, farm);
     return updated;
+  }
+
+  async sellInventory(ownerId, cropId, quantity) {
+    if (!this.#farms.has(ownerId)) this.#farms.set(ownerId, createFarm(ownerId));
+    const farm = structuredClone(this.#farms.get(ownerId));
+    const result = sellInventory(farm, cropId, quantity);
+    this.#farms.set(ownerId, farm);
+    return result;
   }
 
   async applyStakingAction(ownerId, action, amount, now, config) {
@@ -65,6 +73,21 @@ class PostgresFarmRepository {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  async sellInventory(ownerId, cropId, quantity) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("INSERT INTO farms (owner_id, state) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING", [ownerId, JSON.stringify(this.createNewFarm(ownerId))]);
+      const result = await client.query("SELECT state FROM farms WHERE owner_id = $1 FOR UPDATE", [ownerId]);
+      const farm = result.rows[0].state;
+      const sale = sellInventory(farm, cropId, quantity);
+      await client.query("UPDATE farms SET state = $2::jsonb, updated_at = NOW() WHERE owner_id = $1", [ownerId, JSON.stringify(farm)]);
+      await client.query("COMMIT");
+      return sale;
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
   }
 
   async applyStakingAction(ownerId, action, amount, now, config) {
