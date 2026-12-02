@@ -1,4 +1,4 @@
-import pg from "./db.js";
+import { pool } from "./db.js";
 import { createFarm, applyFarmAction, snapshotFarm } from "./farm-engine.js";
 
 class MemoryFarmRepository {
