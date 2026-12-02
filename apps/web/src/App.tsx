@@ -11,7 +11,8 @@ type Farm = {
   balances: { SEED: number; GC: number; FRUIT: number };
   plots: Plot[];
 };
-type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number };
+type Crop = { id: string; name: string; seedCost: number; growSeconds: number; fruitReward: number; enabled: boolean };
+type GameConfig = { crops: Crop[]; actionCosts: { water: number; weed: number; pesticide: number } };
 type Auth = { authenticated: boolean; demo?: boolean; walletAddress: string | null };
 type Staking = { enabled: boolean; rewardRateBps: number; lockSeconds: number; principal: number; accruedRewards: number; stakedAt: string | null; unlockAt: string | null; canUnstake: boolean };
 type AdminEconomy = { staking: { enabled: boolean; rewardRateBps: number; lockSeconds: number }; audit: Array<{ actorWallet: string; action?: string; before: unknown; after: unknown; createdAt: string }> };
@@ -46,6 +47,7 @@ export default function App() {
   const [adminMfaCode, setAdminMfaCode] = useState("");
   const [adminMfaVerified, setAdminMfaVerified] = useState(false);
   const [adminEconomy, setAdminEconomy] = useState<AdminEconomy | null>(null);
+  const [adminGameConfig, setAdminGameConfig] = useState<GameConfig | null>(null);
   const [adminEnabled, setAdminEnabled] = useState(false);
   const [adminRate, setAdminRate] = useState("0");
   const [adminLock, setAdminLock] = useState("0");
@@ -57,13 +59,15 @@ export default function App() {
 
   const loadAdmin = useCallback(async () => {
     try {
-      const [overview, economy] = await Promise.all([
+      const [overview, economy, game] = await Promise.all([
         request<{ security: { secondFactorConfigured: boolean } }>("/api/admin/overview"),
-        request<AdminEconomy>("/api/admin/economy")
+        request<AdminEconomy>("/api/admin/economy"),
+        request<{ config: GameConfig }>("/api/admin/game-config")
       ]);
       setIsAdmin(true);
       setAdminMfaConfigured(overview.security.secondFactorConfigured);
       setAdminEconomy(economy);
+      setAdminGameConfig(game.config);
       setAdminEnabled(economy.staking.enabled);
       setAdminRate(String(economy.staking.rewardRateBps));
       setAdminLock(String(economy.staking.lockSeconds));
@@ -72,6 +76,7 @@ export default function App() {
       setAdminMfaConfigured(false);
       setAdminMfaVerified(false);
       setAdminEconomy(null);
+      setAdminGameConfig(null);
     }
   }, []);
 
@@ -182,6 +187,29 @@ export default function App() {
     } finally { setAdminBusy(false); }
   }
 
+  async function saveAdminGameConfig() {
+    if (!adminGameConfig) return;
+    setAdminBusy(true); setError(""); setNotice("");
+    try {
+      await request("/api/admin/game-config", {
+        method: "POST", body: JSON.stringify(adminGameConfig)
+      });
+      setAdminMfaVerified(false);
+      await loadAdmin();
+      await refresh();
+      setNotice("Cultivos y costos guardados. Los cambios quedaron registrados en auditoría.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar la configuración de cultivos");
+    } finally { setAdminBusy(false); }
+  }
+
+  function updateCrop(index: number, patch: Partial<Crop>) {
+    setAdminGameConfig(current => current ? ({
+      ...current,
+      crops: current.crops.map((crop, i) => i === index ? { ...crop, ...patch } : crop)
+    }) : current);
+  }
+
   async function saveAdminStaking() {
     setAdminBusy(true); setError(""); setNotice("");
     try {
@@ -242,7 +270,23 @@ export default function App() {
             <label className="admin-field">Bloqueo (segundos)
               <input type="number" min="0" max="31536000" step="1" value={adminLock} onChange={event => setAdminLock(event.target.value)} />
             </label>
-            <button className="primary" disabled={adminBusy || !adminMfaVerified || !adminMfaConfigured} onClick={saveAdminStaking}>Guardar configuración</button>
+            <button className="primary" disabled={adminBusy || !adminMfaVerified || !adminMfaConfigured} onClick={saveAdminStaking}>Guardar staking</button>
+            <h3>Configuración de cultivos</h3>
+            <p className="note">Los cambios afectan a nuevas plantaciones. Los cultivos que ya están creciendo conservan sus condiciones originales.</p>
+            {adminGameConfig?.crops.map((crop, index) => <div className="admin-crop" key={crop.id}>
+              <label className="admin-toggle"><input type="checkbox" checked={crop.enabled} onChange={event => updateCrop(index, { enabled: event.target.checked })} /> {crop.name} disponible</label>
+              <label className="admin-field">Nombre<input value={crop.name} maxLength={32} onChange={event => updateCrop(index, { name: event.target.value })} /></label>
+              <div className="admin-fields-grid">
+                <label className="admin-field">Costo de semilla<input type="number" min="0" max="1000000" step="1" value={crop.seedCost} onChange={event => updateCrop(index, { seedCost: Number(event.target.value) })} /></label>
+                <label className="admin-field">Crecimiento (segundos)<input type="number" min="60" max="1000000" step="1" value={crop.growSeconds} onChange={event => updateCrop(index, { growSeconds: Number(event.target.value) })} /></label>
+                <label className="admin-field">Recompensa de cosecha<input type="number" min="0" max="1000000" step="1" value={crop.fruitReward} onChange={event => updateCrop(index, { fruitReward: Number(event.target.value) })} /></label>
+              </div>
+            </div>)}
+            <h3>Costos de mantenimiento · Moneda 2</h3>
+            {adminGameConfig && (["water", "weed", "pesticide"] as const).map(action => <label className="admin-field" key={action}>{action === "water" ? "Riego" : action === "weed" ? "Desmalezado" : "Tratamiento de plagas"}
+              <input type="number" min="0" max="1000000" step="1" value={adminGameConfig.actionCosts[action]} onChange={event => setAdminGameConfig(current => current ? ({ ...current, actionCosts: { ...current.actionCosts, [action]: Number(event.target.value) } }) : current)} />
+            </label>)}
+            <button className="primary" disabled={adminBusy || !adminMfaVerified || !adminMfaConfigured || !adminGameConfig} onClick={saveAdminGameConfig}>Guardar cultivos y costos</button>
           </>}
         <h3>Últimos cambios</h3>
         {adminEconomy?.audit.length ? <ul className="admin-audit">{adminEconomy.audit.map((entry, index) => <li key={index}><strong>{entry.action ?? "Configuración actualizada"}</strong><small>{entry.actorWallet.slice(0,6)}…{entry.actorWallet.slice(-4)} · {new Date(entry.createdAt).toLocaleString()}</small></li>)}</ul> : <p className="note">Todavía no hay modificaciones registradas.</p>}
