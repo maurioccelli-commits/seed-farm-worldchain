@@ -90,6 +90,7 @@ export default function App() {
     request<Auth>("/api/auth/me").then(async session => {
       setAuth(session);
       await refresh();
+      await loadAdmin();
     }).catch(() => setAuth(null)).finally(() => setLoading(false));
   }, [refresh, loadAdmin]);
 
@@ -110,6 +111,7 @@ export default function App() {
       const session = await request<Auth>("/api/auth/me");
       setAuth(session);
       await refresh();
+      await loadAdmin();
       setNotice("Wallet conectada. Tu granja está vinculada a tu dirección.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo conectar la wallet");
@@ -200,7 +202,7 @@ export default function App() {
       setError(e instanceof Error ? e.message : "No se pudo guardar la configuración");
     } finally { setAdminBusy(false); }
   }
-\n  return <main className="shell">
+  return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🌱</span><div><strong>GRANJA</strong><small>Tu granja en World Chain</small></div></div>
       <button className="wallet" disabled={authBusy} onClick={() => auth?.authenticated ? signOut() : signIn()}>{authBusy ? "Conectando…" : auth?.authenticated ? `${auth.walletAddress?.slice(0, 6)}…${auth.walletAddress?.slice(-4)} · Salir` : auth?.demo ? "Web · modo demostración" : "Conectar World App"}</button>
@@ -229,7 +231,7 @@ export default function App() {
         {!adminMfaConfigured ? <p className="note">El segundo factor no está configurado en el servidor. No se permiten modificaciones.</p> :
           <>
             <div className="plant-row">
-              <input aria-label="Código de autenticación de seis dígitos" inputMode="numeric" maxLength={6} placeholder="Código autenticador" value={adminMfaCode} onChange={event => setAdminMfaCode(event.target.value.replace(/\\D/g, "").slice(0,6))} />
+              <input aria-label="Código de autenticación de seis dígitos" inputMode="numeric" maxLength={6} placeholder="Código autenticador" value={adminMfaCode} onChange={event => setAdminMfaCode(event.target.value.replace(/\D/g, "").slice(0,6))} />
               <button className="secondary" disabled={adminBusy || adminMfaCode.length !== 6} onClick={verifyAdminMfa}>Verificar código</button>
             </div>
             <p className="note">{adminMfaVerified ? "Segundo factor verificado para esta sesión." : "Verificá el código para habilitar cambios durante cinco minutos."}</p>
