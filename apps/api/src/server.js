@@ -15,6 +15,7 @@ const allowedOrigins = new Set(
     .map(value => value.trim()).filter(Boolean)
 );
 const cookieName = "seed_farm_session";
+const nonceCookieName = "seed_farm_nonce";
 const cookieSameSite = (process.env.COOKIE_SAME_SITE || "Lax").toLowerCase();
 if (!["lax", "strict", "none"].includes(cookieSameSite)) throw new Error("COOKIE_SAME_SITE must be Lax, Strict or None");
 if (cookieSameSite === "none" && process.env.NODE_ENV === "production" && !appOrigin) {
@@ -61,13 +62,25 @@ function readCookie(req, name) {
 function setSessionCookie(res, token) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
-  res.setHeader("Set-Cookie", `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=604800${secure}`);
+  res.append("Set-Cookie", `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=604800${secure}`);
 }
 
 function clearSessionCookie(res) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
-  res.setHeader("Set-Cookie", `${cookieName}=; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=0${secure}`);
+  res.append("Set-Cookie", `${cookieName}=; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=0${secure}`);
+}
+
+function setNonceCookie(res, nonce) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
+  res.append("Set-Cookie", `${nonceCookieName}=${encodeURIComponent(nonce)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=300${secure}`);
+}
+
+function clearNonceCookie(res) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const sameSite = cookieSameSite[0].toUpperCase() + cookieSameSite.slice(1);
+  res.append("Set-Cookie", `${nonceCookieName}=; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=0${secure}`);
 }
 
 async function requireAuth(req, res, next) {
@@ -109,6 +122,7 @@ app.get("/api/game/config", (_req, res) => {
 app.get("/api/auth/nonce", async (_req, res) => {
   try {
     const nonce = await authStore.issueNonce();
+    setNonceCookie(res, nonce);
     return res.json({ nonce });
   } catch (error) {
     console.error("Nonce creation failed:", error);
@@ -124,6 +138,9 @@ app.post("/api/auth/verify", requireTrustedOrigin, async (req, res) => {
     return res.status(400).json({ error: "Payload SIWE incompleto o inválido" });
   }
   if (!appOrigin) return res.status(503).json({ error: "APP_ORIGIN debe configurarse antes de habilitar wallet login" });
+  if (readCookie(req, nonceCookieName) !== nonce) {
+    return res.status(401).json({ error: "Nonce no vinculado a esta sesión del navegador. Volvé a iniciar el acceso." });
+  }
 
   try {
     validateSiwePayload(payload, nonce, appOrigin);
@@ -137,6 +154,7 @@ app.post("/api/auth/verify", requireTrustedOrigin, async (req, res) => {
 
     const token = await authStore.createSession(payload.address);
     setSessionCookie(res, token);
+    clearNonceCookie(res);
     return res.json({ authenticated: true, walletAddress: payload.address.toLowerCase() });
   } catch (error) {
     console.error("SIWE verification failed:", error);
